@@ -1,1 +1,5 @@
 # MadaLoca
+
+## Membres
+- ANDRIAFENOMANANA Hery Ny Aina ETU004156
+- RATOVONDRAINY Davida Mamorisoa ETU003944
