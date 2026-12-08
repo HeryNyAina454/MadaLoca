@@ -1,0 +1,66 @@
+-- MadaLoca : données de démonstration
+-- Comptes de démonstration (mots de passe à changer hors démonstration) :
+--   admin@madaloca.test   / admin123    (administrateur)
+--   gerant@madaloca.test  / gerant123   (gestionnaire)
+--   employe@madaloca.test / employe123  (utilisateur)
+PRAGMA foreign_keys = ON;
+
+INSERT INTO users (name, email, password_hash, role) VALUES
+ ('Administrateur MadaLoca', 'admin@madaloca.test',   '$2y$10$.Vr8AT9coqquxj5TTQ0OXe4p5Q9R8kaumpS4XD6Y/EFQgjZotUUju', 'administrateur'),
+ ('Hanitra Rasoa',           'gerant@madaloca.test',  '$2y$10$TE6HRy0hWEHsqfQQYhpNi.uoAhR7EkvYdOAf2yuQ79j9LD4R2GSz6', 'gestionnaire'),
+ ('Tojo Rakoto',             'employe@madaloca.test', '$2y$10$quypK/OX5wYocMgrT8hE4enSt.gw6eIE4vXq/n0OO5FmvK9k/R5z2', 'utilisateur');
+
+INSERT INTO categories (name, description) VALUES
+ ('Citadine', 'Petites voitures économiques pour la ville'),
+ ('4x4',      'Véhicules tout-terrain pour les routes difficiles'),
+ ('Minibus',  'Transport de groupe'),
+ ('Pick-up',  'Transport de charges et pistes'),
+ ('Options',  'Services et équipements ajoutés à une location');
+
+INSERT INTO products (category_id, kind, name, plate, daily_price, status) VALUES
+ (1, 'vehicule', 'Renault Clio',      '1234 TAA', 120000, 'disponible'),
+ (1, 'vehicule', 'Peugeot 208',       '2345 TAB', 130000, 'disponible'),
+ (1, 'vehicule', 'Toyota Yaris',      '3456 TAC', 125000, 'maintenance'),
+ (2, 'vehicule', 'Toyota Land Cruiser','4567 TAD', 250000, 'disponible'),
+ (2, 'vehicule', 'Mitsubishi Pajero', '5678 TAE', 240000, 'disponible'),
+ (3, 'vehicule', 'Toyota Hiace',      '6789 TAF', 300000, 'disponible'),
+ (4, 'vehicule', 'Toyota Hilux',      '7890 TAG', 220000, 'disponible'),
+ (4, 'vehicule', 'Isuzu D-Max',       '8901 TAH', 210000, 'disponible'),
+ (5, 'option',   'Chauffeur',         NULL,        50000, 'disponible'),
+ (5, 'option',   'Siège bébé',        NULL,        10000, 'disponible'),
+ (5, 'option',   'GPS',               NULL,        15000, 'disponible');
+
+INSERT INTO customers (first_name, last_name, phone, email, address, license_number) VALUES
+ ('Rakoto',    'Andrianina', '034 11 111 11', 'rakoto@example.mg',    'Andoharanofotsy, Antananarivo', 'MG-AB-10001'),
+ ('Soa',       'Razafy',     '033 22 222 22', 'soa.razafy@example.mg','Ivandry, Antananarivo',         'MG-AB-10002'),
+ ('Mamy',      'Randria',    '032 33 333 33', NULL,                   'Analakely, Antananarivo',       'MG-AB-10003'),
+ ('Lalaina',   'Rabe',       '034 44 444 44', 'lalaina@example.mg',   'Antsirabe',                     'MG-AB-10004'),
+ ('Fenitra',   'Rajaona',    '033 55 555 55', NULL,                   'Mahajanga',                     'MG-AB-10005'),
+ ('Hasina',    'Ravelo',     '032 66 666 66', 'hasina@example.mg',    'Toamasina',                     'MG-AB-10006'),
+ ('Njaka',     'Rasolofo',   '034 77 777 77', NULL,                   'Fianarantsoa',                  'MG-AB-10007'),
+ ('Volana',    'Andriamihaja','033 88 888 88','volana@example.mg',    'Ambohimanarina, Antananarivo',  'MG-AB-10008');
+
+-- Locations (user_id : 3 = employé, 2 = gérante). Statuts variés, sans chevauchement de véhicule.
+INSERT INTO orders (customer_id, user_id, start_date, end_date, status) VALUES
+ (1, 3, '2026-11-20', '2026-11-23', 'rendue'),
+ (2, 3, '2026-11-25', '2026-11-27', 'rendue'),
+ (3, 3, '2026-11-28', '2026-12-01', 'annulee'),
+ (4, 2, '2026-12-04', '2026-12-06', 'en_cours'),   -- retour en retard (aujourd'hui : 8 déc.)
+ (5, 3, '2026-12-07', '2026-12-10', 'en_cours'),
+ (6, 3, '2026-12-12', '2026-12-15', 'reservee'),
+ (7, 2, '2026-12-18', '2026-12-22', 'reservee'),
+ (1, 3, '2026-12-09', '2026-12-11', 'reservee');
+
+INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES
+ (1, 1, 1, 120000),
+ (1, 10, 1, 10000),
+ (2, 4, 1, 250000),
+ (2, 9, 1, 50000),
+ (3, 6, 1, 300000),
+ (4, 7, 1, 220000),
+ (5, 5, 1, 240000),
+ (5, 11, 1, 15000),
+ (6, 2, 1, 130000),
+ (7, 6, 1, 300000),
+ (7, 9, 1, 50000),
+ (8, 8, 1, 210000);

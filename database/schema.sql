@@ -1,0 +1,95 @@
+-- MadaLoca : schéma SQLite
+-- Dates au format ISO 'AAAA-MM-JJ' (TEXT), montants en Ariary (entiers).
+-- Les clés étrangères sont désactivées par défaut dans SQLite : cette ligne ne vaut
+-- que pour l'exécution du script. La connexion PDO de l'application doit aussi l'activer.
+PRAGMA foreign_keys = ON;
+
+DROP TABLE IF EXISTS order_lines;
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS products;
+DROP TABLE IF EXISTS categories;
+DROP TABLE IF EXISTS customers;
+DROP TABLE IF EXISTS users;
+
+-- Comptes de l'application (employés, gérant, administrateur)
+CREATE TABLE users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    name          TEXT    NOT NULL CHECK (length(name) BETWEEN 2 AND 100),
+    email         TEXT    NOT NULL UNIQUE,
+    password_hash TEXT    NOT NULL,
+    role          TEXT    NOT NULL DEFAULT 'utilisateur'
+                  CHECK (role IN ('utilisateur', 'gestionnaire', 'administrateur')),
+    is_active     INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Clients de l'agence (suppression logique : deleted_at)
+CREATE TABLE customers (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    first_name     TEXT NOT NULL CHECK (length(first_name) BETWEEN 1 AND 100),
+    last_name      TEXT NOT NULL CHECK (length(last_name) BETWEEN 1 AND 100),
+    phone          TEXT NOT NULL,
+    email          TEXT,
+    address        TEXT,
+    license_number TEXT NOT NULL,          -- numéro de permis de conduire
+    created_at     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at     TEXT
+);
+-- Unicité du permis uniquement parmi les clients non supprimés
+CREATE UNIQUE INDEX ux_customers_license
+    ON customers (license_number) WHERE deleted_at IS NULL;
+
+CREATE TABLE categories (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL UNIQUE,
+    description TEXT
+);
+
+-- Véhicules et options (chauffeur, siège bébé...), suppression logique
+CREATE TABLE products (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    category_id INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+    kind        TEXT    NOT NULL DEFAULT 'vehicule' CHECK (kind IN ('vehicule', 'option')),
+    name        TEXT    NOT NULL,           -- ex. « Toyota Hilux »
+    plate       TEXT,                       -- immatriculation (véhicules seulement)
+    daily_price INTEGER NOT NULL CHECK (daily_price >= 0),
+    status      TEXT    NOT NULL DEFAULT 'disponible'
+                CHECK (status IN ('disponible', 'maintenance')),
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at  TEXT,
+    CHECK ((kind = 'vehicule' AND plate IS NOT NULL) OR kind = 'option')
+);
+CREATE UNIQUE INDEX ux_products_plate
+    ON products (plate) WHERE plate IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX ix_products_category ON products (category_id);
+
+-- Locations (commandes). Le total n'est pas stocké : il se calcule depuis les lignes.
+CREATE TABLE orders (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL REFERENCES customers (id) ON DELETE RESTRICT,
+    user_id     INTEGER NOT NULL REFERENCES users (id)     ON DELETE RESTRICT,
+    start_date  TEXT    NOT NULL,           -- 1er jour de location (inclus)
+    end_date    TEXT    NOT NULL,           -- dernier jour de location (inclus)
+    status      TEXT    NOT NULL DEFAULT 'reservee'
+                CHECK (status IN ('reservee', 'en_cours', 'rendue', 'annulee')),
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at  TEXT,
+    CHECK (end_date >= start_date)
+);
+CREATE INDEX ix_orders_customer ON orders (customer_id);
+CREATE INDEX ix_orders_user     ON orders (user_id);
+CREATE INDEX ix_orders_status   ON orders (status);
+CREATE INDEX ix_orders_dates    ON orders (start_date, end_date);
+
+-- Lignes d'une location : un véhicule ou une option, au prix du jour de la location
+CREATE TABLE order_lines (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id   INTEGER NOT NULL REFERENCES orders (id)   ON DELETE RESTRICT,
+    product_id INTEGER NOT NULL REFERENCES products (id) ON DELETE RESTRICT,
+    quantity   INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    unit_price INTEGER NOT NULL CHECK (unit_price >= 0),
+    UNIQUE (order_id, product_id)
+);
+CREATE INDEX ix_order_lines_order   ON order_lines (order_id);
+CREATE INDEX ix_order_lines_product ON order_lines (product_id);
