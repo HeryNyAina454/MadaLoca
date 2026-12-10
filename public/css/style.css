@@ -29,3 +29,4 @@ th, td { text-align:left; padding:.6rem .75rem; border-bottom:1px solid var(--li
 .details { display:grid; grid-template-columns:max-content 1fr; gap:.4rem 1.5rem; background:#fff; padding:1rem; border:1px solid var(--line); border-radius:6px; }
 .details dt { font-weight:600; } .details dd { margin:0; }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+.logout { margin-left:auto; display:flex; gap:.75rem; align-items:center; } .logout span { color:var(--muted); }

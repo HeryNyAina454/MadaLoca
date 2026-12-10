@@ -6,7 +6,9 @@ $statusLabels = ['reservee' => 'Réservée', 'en_cours' => 'En cours', 'rendue' 
     <h1><?= e($customer['first_name'] . ' ' . $customer['last_name']) ?></h1>
     <div class="actions">
         <a class="btn" href="/clients/<?= (int) $customer['id'] ?>/modifier">Modifier</a>
-        <a class="btn btn-danger" href="/clients/<?= (int) $customer['id'] ?>/supprimer">Supprimer</a>
+        <?php if ($canDelete): ?>
+            <a class="btn btn-danger" href="/clients/<?= (int) $customer['id'] ?>/supprimer">Supprimer</a>
+        <?php endif; ?>
     </div>
 </div>
 

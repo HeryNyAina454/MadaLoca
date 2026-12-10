@@ -1,12 +1,25 @@
 <?php
 // Initialisation : session, chargement des classes, vues, pages d'erreur
 
+// Session : cookie inaccessible au JavaScript (HttpOnly), envoyé uniquement sur HTTPS si le site l'est (Secure),
+// limité aux requêtes du site (SameSite), et identifiant imposé par le serveur (mode strict).
+$https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+session_name('sid');
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => '/',
+    'secure'   => $https,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
 session_start();
 
 // Les classes sont chargées depuis app/controllers et app/models.
 // Le nom du fichier doit être identique au nom de la classe (attention à la casse).
 spl_autoload_register(function (string $class): void {
-    foreach (['controllers', 'models'] as $dir) {
+    foreach (['controllers', 'models', 'middleware'] as $dir) {
         $file = __DIR__ . '/' . $dir . '/' . $class . '.php';
         if (is_file($file)) {
             require $file;
@@ -23,22 +36,44 @@ Flight::set('flight.views.path', __DIR__ . '/views');
 // Adresse inexistante : page 404 avec le bon code HTTP
 Flight::map('notFound', function () {
     page('error', [
-        'heading' => 'Page introuvable',
+        'heading' => 'Erreur 404 : page introuvable',
         'message' => "La page demandée n'existe pas ou a été supprimée.",
     ], 404, 'Page introuvable');
 });
 
-// Erreur technique : message neutre pour l'utilisateur, détail dans le journal du serveur
+// Erreurs : refus d'accès (connexion ou rôle manquant) et erreurs techniques.
+// Le middleware lève une exception, traitée ici à un seul endroit.
 Flight::map('error', function (Throwable $e) {
-    error_log((string) $e);
     // Flight garde la sortie de la route dans un tampon : on le vide (pas de page à moitié affichée)
-    // et on fixe le code HTTP 500 directement, sinon le serveur répondrait 200.
+    // et on fixe le code HTTP directement, sinon le serveur répondrait 200.
     while (ob_get_level() > 0) {
         ob_end_clean();
     }
+
+    if ($e instanceof AuthRequired) {
+        // On retient la page demandée (en GET seulement) pour y revenir après la connexion
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            $_SESSION['intended'] = $_SERVER['REQUEST_URI'] ?? '/';
+        }
+        flash('error', 'Erreur : veuillez vous connecter pour accéder à cette page.');
+        Flight::redirect('/connexion', 303);
+        return;
+    }
+
+    if ($e instanceof AccessDenied) {
+        http_response_code(403);
+        page('error', [
+            'heading' => 'Erreur 403 : accès refusé',
+            'message' => "Votre rôle ne vous permet pas d'effectuer cette action.",
+        ], 403, 'Accès refusé');
+        return;
+    }
+
+    // Erreur technique : message neutre pour l'utilisateur, détail dans le journal du serveur
+    error_log((string) $e);
     http_response_code(500);
     page('error', [
-        'heading' => 'Une erreur est survenue',
+        'heading' => 'Erreur 500 : une erreur est survenue',
         'message' => "Nous n'avons pas pu traiter votre demande. Veuillez réessayer plus tard.",
     ], 500, 'Erreur');
 });

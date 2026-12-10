@@ -20,6 +20,8 @@ CREATE TABLE users (
     role          TEXT    NOT NULL DEFAULT 'utilisateur'
                   CHECK (role IN ('utilisateur', 'gestionnaire', 'administrateur')),
     is_active     INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    failed_logins INTEGER NOT NULL DEFAULT 0,   -- échecs de connexion consécutifs
+    locked_until  TEXT,                         -- compte bloqué jusqu'à cette date (UTC)
     created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

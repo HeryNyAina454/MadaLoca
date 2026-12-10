@@ -1,3 +1,4 @@
+<?php $user = Auth::user(); ?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -11,8 +12,20 @@
     <a class="brand" href="/">MadaLoca</a>
     <nav aria-label="Menu principal">
         <a href="/">Accueil</a>
-        <a href="/clients">Clients</a>
+        <?php if ($user): ?>
+            <a href="/clients">Clients</a>
+        <?php else: ?>
+            <a href="/connexion">Connexion</a>
+            <a href="/inscription">Inscription</a>
+        <?php endif; ?>
     </nav>
+    <?php if ($user): ?>
+        <form class="logout" method="post" action="/deconnexion">
+            <?= csrf_field() ?>
+            <span><?= e($user['name']) ?> (<?= e($user['role']) ?>)</span>
+            <button type="submit">Déconnexion</button>
+        </form>
+    <?php endif; ?>
 </header>
 <main>
     <?php foreach ($flashes as $f): ?>

@@ -38,6 +38,7 @@ class CustomerController
             'customer' => $customer,
             'orders'   => Customer::orders((int) $id),
             'back'     => $_SESSION['clients_list_url'] ?? self::LIST_PATH,
+            'canDelete' => Auth::hasRole(['gestionnaire', 'administrateur']),
         ], 200, $customer['first_name'] . ' ' . $customer['last_name']);
     }
 
@@ -157,7 +158,7 @@ class CustomerController
             return true;
         }
         page('error', [
-            'heading' => 'Formulaire expiré',
+            'heading' => 'Erreur 403 : formulaire expiré',
             'message' => 'Votre session a expiré ou le formulaire est invalide. Retournez à la page précédente et réessayez.',
         ], 403, 'Formulaire expiré');
         return false;
