@@ -17,8 +17,6 @@ erDiagram
         text password_hash
         text role "utilisateur, gestionnaire, administrateur"
         integer is_active
-        integer failed_logins "échecs de connexion consécutifs"
-        text locked_until "blocage temporaire"
         text created_at
     }
     CUSTOMERS {
