@@ -22,4 +22,4 @@
 - Installer les dépendances: `composer install`
 - Créer la base de données: `php database/init.php`
 - Lancer le serveur: `php -S localhost:8000 -t public`
-- Ouvrir le lien localhost:8000/
+- Ouvrir le lien http://localhost:8000/
