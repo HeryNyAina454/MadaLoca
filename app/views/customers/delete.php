@@ -10,7 +10,7 @@
 <?php else: ?>
     <p>Le client disparaîtra des listes, mais son historique de locations sera conservé.</p>
     <form method="post" action="/clients/<?= (int) $customer['id'] ?>/supprimer"
-          onsubmit="var b=this.querySelector('button[type=submit]'); b.disabled=true;">
+          data-loading="Suppression…">
         <?= csrf_field() ?>
         <div class="actions">
             <button type="submit" class="btn-danger">Oui, supprimer ce client</button>

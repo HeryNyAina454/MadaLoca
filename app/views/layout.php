@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+<a class="skip" href="#contenu">Aller au contenu</a>
 <header class="topbar">
     <a class="brand" href="/">MadaLoca</a>
     <nav aria-label="Menu principal">
@@ -27,7 +28,7 @@
         </form>
     <?php endif; ?>
 </header>
-<main>
+<main id="contenu">
     <?php foreach ($flashes as $f): ?>
         <div class="flash flash-<?= e($f['type']) ?>" role="<?= $f['type'] === 'error' ? 'alert' : 'status' ?>">
             <?= e($f['message']) ?>
@@ -35,5 +36,25 @@
     <?php endforeach; ?>
     <?= $content ?>
 </main>
+<script>
+// Retour visuel pendant l'envoi : bouton désactivé, indicateur de chargement, texte explicite
+document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form.dataset || !form.dataset.loading) { return; }
+    var btn = form.querySelector('button[type=submit]');
+    if (!btn) { return; }
+    btn.dataset.label = btn.textContent;
+    btn.textContent = form.dataset.loading;
+    btn.setAttribute('aria-busy', 'true');
+    btn.disabled = true;
+});
+// Retour arrière du navigateur : on remet le bouton dans son état normal
+window.addEventListener('pageshow', function () {
+    document.querySelectorAll('button[aria-busy]').forEach(function (b) {
+        b.disabled = false; b.removeAttribute('aria-busy');
+        if (b.dataset.label) { b.textContent = b.dataset.label; }
+    });
+});
+</script>
 </body>
 </html>

@@ -15,7 +15,7 @@ $fields = [
     </div>
 <?php endif; ?>
 
-<form method="post" action="/inscription" novalidate onsubmit="var b=this.querySelector('button[type=submit]'); b.disabled=true; b.textContent='Envoi en cours…';">
+<form method="post" action="/inscription" novalidate data-loading="Création du compte…">
     <?= csrf_field() ?>
     <?php foreach ($fields as $name => [$label, $type, $autocomplete]): ?>
         <div class="field">

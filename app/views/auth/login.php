@@ -4,7 +4,7 @@
     <div class="flash flash-error" role="alert">Erreur : <?= e($error) ?></div>
 <?php endif; ?>
 
-<form method="post" action="/connexion" novalidate onsubmit="var b=this.querySelector('button[type=submit]'); b.disabled=true; b.textContent='Connexion…';">
+<form method="post" action="/connexion" novalidate data-loading="Connexion…">
     <?= csrf_field() ?>
     <div class="field">
         <label for="email">Adresse e-mail</label>
