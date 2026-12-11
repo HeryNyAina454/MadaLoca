@@ -35,7 +35,19 @@ h2 { font-size: 1.25rem; margin: var(--s5) 0 var(--s2); }
 .topbar { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; padding: var(--s2) var(--s4); background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { font-weight: 700; color: var(--brand); text-decoration: none; font-size: 1.25rem; }
 .topbar nav { display: flex; gap: var(--s1); }
-.topbar nav a { display: inline-flex; align-items: center; min-height: var(--target); padding: 0 var(--s3); }
+.topbar nav { flex-wrap: wrap; }
+.topbar nav a { display: inline-flex; align-items: center; min-height: var(--target); padding: 0 var(--s3); text-decoration: none; border-bottom: 3px solid transparent; }
+.topbar nav a:hover { text-decoration: underline; }
+.topbar nav a[aria-current="page"] { border-bottom-color: var(--brand); font-weight: 700; color: var(--ink); }
+.logout a { color: var(--muted); }
+
+/* Fil d'Ariane */
+.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s1); padding: 0; margin: 0 0 var(--s2); color: var(--muted); }
+.crumbs li + li::before { content: "›"; margin-right: var(--s1); }
+.crumbs a { display: inline-flex; align-items: center; min-height: var(--target); }
+.crumbs [aria-current] { display: inline-flex; align-items: center; min-height: var(--target); color: var(--ink); }
+.error-page { text-align: center; padding: var(--s5) 0; }
+.error-page .actions { justify-content: center; }
 .logout { margin-left: auto; display: flex; gap: var(--s3); align-items: center; }
 .logout span { color: var(--muted); }
 main { max-width: 60rem; margin: 0 auto; padding: var(--s4); }
@@ -99,7 +111,12 @@ fieldset.lines legend { font-weight: 600; padding: 0 var(--s1); }
 .line .field-error { flex-basis: 100%; margin-bottom: var(--s2); }
 tfoot th { background: var(--surface); text-align: right; }
 
-/* Messages (le sens est porté par le texte et le rôle, pas seulement par la couleur) */
+/* Messages (le sens est porté par le texte, l'icône et le rôle, pas seulement par la couleur) */
+.flash { display: flex; gap: var(--s2); align-items: flex-start; }
+.flash::before { flex: none; font-weight: 700; width: 1.5rem; height: 1.5rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+.flash-success::before { content: "✓"; background: var(--ok); }
+.flash-error::before { content: "!"; background: var(--danger); }
+.field-error::before { content: "⚠ "; }
 .flash { padding: var(--s3); border-radius: 6px; margin-bottom: var(--s3); border: 2px solid; font-weight: 600; }
 .flash-success { background: #f0fdf4; border-color: var(--ok); color: var(--ok); }
 .flash-error { background: #fef2f2; border-color: var(--danger); color: var(--danger); }

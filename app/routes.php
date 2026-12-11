@@ -84,3 +84,10 @@ Flight::group('/admin/supprimes', function ($router) {
 
 // --- Tableau de bord : gestionnaire et administrateur ---
 Flight::route('GET /tableau-de-bord', [DashboardController::class, 'index'])->addMiddleware($managers);
+
+// --- Profil : tout utilisateur connecté, pour son propre compte uniquement (aucun identifiant dans l'adresse) ---
+Flight::group('/profil', function ($router) {
+    $router->get('',               [ProfileController::class, 'show']);
+    $router->post('',              [ProfileController::class, 'update']);
+    $router->post('/mot-de-passe', [ProfileController::class, 'password']);
+}, [$connected]);
