@@ -10,21 +10,59 @@ class Product
     public const MAX_PRICE = 10000000; // 10 millions d'Ariary par jour : au-delà, c'est une erreur de saisie
     public const MAX_STOCK = 999;
 
-    /** Liste paginée avec le nom de la catégorie (jointure : pas de requête par ligne). */
-    public static function paginate(int $page): array
+    // Colonnes de tri autorisées (liste blanche)
+    public const SORTS = [
+        'nom'       => 'p.name',
+        'categorie' => 'c.name',
+        'prix'      => 'p.daily_price',
+        'stock'     => 'p.stock',
+        'etat'      => 'p.status',
+    ];
+
+    /**
+     * Liste filtrée, triée et paginée côté serveur, avec le nom de la catégorie (jointure : pas de N+1).
+     * $f : q (nom ou immatriculation), categorie, type, etat.
+     */
+    public static function search(array $f, string $sortKey, string $dir, int $page): array
     {
-        $total = (int) db()->query('SELECT COUNT(*) FROM products WHERE deleted_at IS NULL')->fetchColumn();
+        $where = ['p.deleted_at IS NULL'];
+        $params = [];
+        if (($f['q'] ?? '') !== '') {
+            $where[] = "(p.name LIKE :q ESCAPE '\\' OR p.plate LIKE :q ESCAPE '\\')";
+            $params[':q'] = like_pattern($f['q']);
+        }
+        if (($f['categorie'] ?? '') !== '') {
+            $where[] = 'p.category_id = :cat';
+            $params[':cat'] = (int) $f['categorie'];
+        }
+        if (($f['type'] ?? '') !== '') {
+            $where[] = 'p.kind = :kind';
+            $params[':kind'] = $f['type'];
+        }
+        if (($f['etat'] ?? '') !== '') {
+            $where[] = 'p.status = :status';
+            $params[':status'] = $f['etat'];
+        }
+        $where = implode(' AND ', $where);
+        $from = 'FROM products p JOIN categories c ON c.id = p.category_id';
+
+        $count = db()->prepare("SELECT COUNT(*) $from WHERE $where");
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min(max(1, $page), $pages);
 
+        $column = self::SORTS[$sortKey] ?? self::SORTS['nom'];
+        $direction = $dir === 'desc' ? 'DESC' : 'ASC';
+
         $stmt = db()->prepare(
-            "SELECT p.*, c.name AS category_name
-             FROM products p
-             JOIN categories c ON c.id = p.category_id
-             WHERE p.deleted_at IS NULL
-             ORDER BY p.name ASC, p.id ASC
+            "SELECT p.*, c.name AS category_name $from WHERE $where
+             ORDER BY $column $direction, p.id ASC
              LIMIT :limit OFFSET :offset"
         );
+        foreach ($params as $name => $value) {
+            $stmt->bindValue($name, $value);
+        }
         $stmt->bindValue(':limit', self::PER_PAGE, PDO::PARAM_INT);
         $stmt->bindValue(':offset', ($page - 1) * self::PER_PAGE, PDO::PARAM_INT);
         $stmt->execute();

@@ -8,17 +8,31 @@ class OrderController
 
     public function index(): void
     {
-        $page = (int) (query_data()['page'] ?? 1);
-        [$orders, $total, $page, $pages] = Order::paginate($page);
+        $params = list_params(Order::SORTS, 'debut', 'desc');
+        $params['statut'] = filter_param('statut', array_keys(Order::STATUSES));
+        $params['du'] = date_param('du');
+        $params['au'] = date_param('au');
+        $params['mes'] = filter_param('mes', ['1']);
 
+        $filters = $params;
+        if ($params['mes'] === '1') {
+            $filters['user_id'] = (int) Auth::user()['id'];
+        }
+        [$orders, $total, $page, $pages, $sum] = Order::search($filters, $params['tri'], $params['ordre'], $params['page']);
+
+        // On mémorise la liste (recherche, filtres, tri, page) pour y revenir depuis la fiche
         $_SESSION['commandes_list_url'] = $_SERVER['REQUEST_URI'] ?? self::LIST_PATH;
 
+        unset($params['page']);
         page('orders/index', [
-            'orders' => $orders,
-            'total'  => $total,
-            'page'   => $page,
-            'pages'  => $pages,
-            'params' => [],
+            'orders'   => $orders,
+            'total'    => $total,
+            'sum'      => $sum,
+            'page'     => $page,
+            'pages'    => $pages,
+            'params'   => $params,
+            'filtered' => $params['q'] !== '' || $params['statut'] !== '' || $params['du'] !== ''
+                          || $params['au'] !== '' || $params['mes'] !== '',
         ], 200, 'Locations');
     }
 
@@ -51,7 +65,7 @@ class OrderController
 
     public function store(): void
     {
-        if (!csrf_or_403()) {
+        if (!csrf_or_403() || !once_or_redirect('/commandes')) {
             return;
         }
         [$values, $lines, $errors] = Order::validate(post_data());

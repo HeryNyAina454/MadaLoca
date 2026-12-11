@@ -6,18 +6,26 @@ class ProductController
 
     public function index(): void
     {
-        $page = (int) (query_data()['page'] ?? 1);
-        [$products, $total, $page, $pages] = Product::paginate($page);
+        $categories = Category::options();
+        $params = list_params(Product::SORTS, 'nom');
+        $params['categorie'] = filter_param('categorie', array_keys($categories));
+        $params['type'] = filter_param('type', array_keys(Product::KINDS));
+        $params['etat'] = filter_param('etat', array_keys(Product::STATUSES));
+
+        [$products, $total, $page, $pages] = Product::search($params, $params['tri'], $params['ordre'], $params['page']);
 
         $_SESSION['produits_list_url'] = $_SERVER['REQUEST_URI'] ?? self::LIST_PATH;
 
+        unset($params['page']);
         page('products/index', [
-            'products' => $products,
-            'total'    => $total,
-            'page'     => $page,
-            'pages'    => $pages,
-            'params'   => [],
-            'canEdit'  => self::canEdit(),
+            'products'   => $products,
+            'total'      => $total,
+            'page'       => $page,
+            'pages'      => $pages,
+            'params'     => $params,
+            'categories' => $categories,
+            'filtered'   => $params['q'] !== '' || $params['categorie'] !== '' || $params['type'] !== '' || $params['etat'] !== '',
+            'canEdit'    => self::canEdit(),
         ], 200, 'Produits');
     }
 
@@ -44,7 +52,7 @@ class ProductController
 
     public function store(): void
     {
-        if (!csrf_or_403()) {
+        if (!csrf_or_403() || !once_or_redirect('/produits')) {
             return;
         }
         [$values, $errors] = Product::validate(post_data());

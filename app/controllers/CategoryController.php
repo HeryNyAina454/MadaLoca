@@ -17,7 +17,7 @@ class CategoryController
 
     public function store(): void
     {
-        if (!csrf_or_403()) {
+        if (!csrf_or_403() || !once_or_redirect('/categories')) {
             return;
         }
         [$values, $errors] = Category::validate(post_data());

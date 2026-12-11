@@ -4,17 +4,62 @@
     <a class="btn" href="/commandes/nouvelle">Nouvelle location</a>
 </div>
 
+<form class="toolbar filters" method="get" action="/commandes" role="search" data-autosubmit>
+    <div class="filter">
+        <label for="q">Rechercher</label>
+        <input id="q" type="search" name="q" value="<?= e($params['q']) ?>" placeholder="Client, téléphone ou n°" data-debounce>
+    </div>
+    <div class="filter">
+        <label for="statut">Statut</label>
+        <select id="statut" name="statut"><?= select_options(Order::STATUSES, $params['statut'], 'Tous') ?></select>
+    </div>
+    <div class="filter">
+        <label for="du">Début à partir du</label>
+        <input id="du" type="date" name="du" value="<?= e($params['du']) ?>">
+    </div>
+    <div class="filter">
+        <label for="au">jusqu'au</label>
+        <input id="au" type="date" name="au" value="<?= e($params['au']) ?>">
+    </div>
+    <div class="filter check">
+        <input id="mes" type="checkbox" name="mes" value="1" <?= $params['mes'] === '1' ? 'checked' : '' ?>>
+        <label for="mes">Mes locations</label>
+    </div>
+    <input type="hidden" name="tri" value="<?= e($params['tri']) ?>">
+    <input type="hidden" name="ordre" value="<?= e($params['ordre']) ?>">
+    <div class="filter buttons">
+        <button type="submit">Filtrer</button>
+        <?php if ($filtered): ?><a href="/commandes">Effacer les filtres</a><?php endif; ?>
+    </div>
+</form>
+
 <?php if ($total === 0): ?>
     <div class="empty">
-        <p>Aucune location pour le moment.</p>
-        <p><a class="btn" href="/commandes/nouvelle">Créer la première location</a></p>
+        <?php if ($filtered): ?>
+            <p>Aucune location ne correspond à ces critères.</p>
+            <p>Modifiez la recherche ou les filtres, ou <a href="/commandes">affichez toutes les locations</a>.</p>
+        <?php else: ?>
+            <p>Aucune location pour le moment.</p>
+            <p><a class="btn" href="/commandes/nouvelle">Créer la première location</a></p>
+        <?php endif; ?>
     </div>
 <?php else: ?>
-    <p class="count"><?= (int) $total ?> location<?= $total > 1 ? 's' : '' ?> — page <?= (int) $page ?> sur <?= (int) $pages ?></p>
+    <p class="count" aria-live="polite">
+        <?= (int) $total ?> location<?= $total > 1 ? 's' : '' ?> — montant total : <strong><?= e(ariary($sum)) ?></strong> — page <?= (int) $page ?> sur <?= (int) $pages ?>
+    </p>
     <div class="table-wrap">
     <table>
         <thead>
-            <tr><th>N°</th><th>Client</th><th>Du</th><th>Au</th><th>Statut</th><th class="num">Total</th><th>Saisie par</th><th><span class="sr-only">Actions</span></th></tr>
+            <tr>
+                <?= sort_header($base, $params, 'numero', 'N°') ?>
+                <?= sort_header($base, $params, 'client', 'Client') ?>
+                <?= sort_header($base, $params, 'debut', 'Du') ?>
+                <?= sort_header($base, $params, 'fin', 'Au') ?>
+                <?= sort_header($base, $params, 'statut', 'Statut') ?>
+                <?= sort_header($base, $params, 'total', 'Total', 'num') ?>
+                <th>Saisie par</th>
+                <th><span class="sr-only">Actions</span></th>
+            </tr>
         </thead>
         <tbody>
         <?php foreach ($orders as $o): ?>
@@ -32,22 +77,5 @@
         </tbody>
     </table>
     </div>
-
-    <?php if ($pages > 1): ?>
-    <nav class="pager" aria-label="Pagination">
-        <?php if ($page > 1): ?>
-            <a href="<?= e(list_url($base, $params, ['page' => $page - 1])) ?>">← Précédent</a>
-        <?php endif; ?>
-        <?php for ($n = 1; $n <= $pages; $n++): ?>
-            <?php if ($n === $page): ?>
-                <span class="current" aria-current="page"><?= $n ?></span>
-            <?php else: ?>
-                <a href="<?= e(list_url($base, $params, ['page' => $n])) ?>"><?= $n ?></a>
-            <?php endif; ?>
-        <?php endfor; ?>
-        <?php if ($page < $pages): ?>
-            <a href="<?= e(list_url($base, $params, ['page' => $page + 1])) ?>">Suivant →</a>
-        <?php endif; ?>
-    </nav>
-    <?php endif; ?>
+    <?= pager($base, $params, $page, $pages) ?>
 <?php endif; ?>

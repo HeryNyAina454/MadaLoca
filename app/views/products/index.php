@@ -6,21 +6,60 @@
     <?php endif; ?>
 </div>
 
+<form class="toolbar filters" method="get" action="/produits" role="search" data-autosubmit>
+    <div class="filter">
+        <label for="q">Rechercher</label>
+        <input id="q" type="search" name="q" value="<?= e($params['q']) ?>" placeholder="Nom ou immatriculation" data-debounce>
+    </div>
+    <div class="filter">
+        <label for="categorie">Catégorie</label>
+        <select id="categorie" name="categorie"><?= select_options($categories, $params['categorie'], 'Toutes') ?></select>
+    </div>
+    <div class="filter">
+        <label for="type">Type</label>
+        <select id="type" name="type"><?= select_options(Product::KINDS, $params['type'], 'Tous') ?></select>
+    </div>
+    <div class="filter">
+        <label for="etat">État</label>
+        <select id="etat" name="etat"><?= select_options(Product::STATUSES, $params['etat'], 'Tous') ?></select>
+    </div>
+    <input type="hidden" name="tri" value="<?= e($params['tri']) ?>">
+    <input type="hidden" name="ordre" value="<?= e($params['ordre']) ?>">
+    <div class="filter buttons">
+        <button type="submit">Filtrer</button>
+        <?php if ($filtered): ?><a href="/produits">Effacer les filtres</a><?php endif; ?>
+    </div>
+</form>
+
 <?php if ($total === 0): ?>
     <div class="empty">
-        <p>Aucun produit pour le moment.</p>
-        <?php if ($canEdit): ?>
-            <p><a class="btn" href="/produits/nouveau">Créer le premier produit</a></p>
+        <?php if ($filtered): ?>
+            <p>Aucun produit ne correspond à ces critères.</p>
+            <p>Modifiez la recherche ou les filtres, ou <a href="/produits">affichez tous les produits</a>.</p>
         <?php else: ?>
-            <p>Demandez au gestionnaire d'ajouter les véhicules et les options.</p>
+            <p>Aucun produit pour le moment.</p>
+            <?php if ($canEdit): ?>
+                <p><a class="btn" href="/produits/nouveau">Créer le premier produit</a></p>
+            <?php else: ?>
+                <p>Demandez au gestionnaire d'ajouter les véhicules et les options.</p>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 <?php else: ?>
-    <p class="count"><?= (int) $total ?> produit<?= $total > 1 ? 's' : '' ?> — page <?= (int) $page ?> sur <?= (int) $pages ?></p>
+    <p class="count" aria-live="polite"><?= (int) $total ?> produit<?= $total > 1 ? 's' : '' ?> — page <?= (int) $page ?> sur <?= (int) $pages ?></p>
     <div class="table-wrap">
     <table>
         <thead>
-            <tr><th>Nom</th><th>Catégorie</th><th>Type</th><th>Immatriculation</th><th class="num">Prix / jour</th><th class="num">Stock</th><th>État</th><th><span class="sr-only">Actions</span></th></tr>
+            <tr>
+                <?= sort_header($base, $params, 'nom', 'Nom') ?>
+                <?= sort_header($base, $params, 'categorie', 'Catégorie') ?>
+                <th>Type</th>
+                <th>Immatriculation</th>
+                <?= sort_header($base, $params, 'prix', 'Prix / jour', 'num') ?>
+                <?= sort_header($base, $params, 'stock', 'Stock', 'num') ?>
+                <?= sort_header($base, $params, 'etat', 'État') ?>
+                <th><span class="sr-only">Actions</span></th>
+            </tr>
         </thead>
         <tbody>
         <?php foreach ($products as $p): ?>
@@ -38,22 +77,5 @@
         </tbody>
     </table>
     </div>
-
-    <?php if ($pages > 1): ?>
-    <nav class="pager" aria-label="Pagination">
-        <?php if ($page > 1): ?>
-            <a href="<?= e(list_url($base, $params, ['page' => $page - 1])) ?>">← Précédent</a>
-        <?php endif; ?>
-        <?php for ($n = 1; $n <= $pages; $n++): ?>
-            <?php if ($n === $page): ?>
-                <span class="current" aria-current="page"><?= $n ?></span>
-            <?php else: ?>
-                <a href="<?= e(list_url($base, $params, ['page' => $n])) ?>"><?= $n ?></a>
-            <?php endif; ?>
-        <?php endfor; ?>
-        <?php if ($page < $pages): ?>
-            <a href="<?= e(list_url($base, $params, ['page' => $page + 1])) ?>">Suivant →</a>
-        <?php endif; ?>
-    </nav>
-    <?php endif; ?>
+    <?= pager($base, $params, $page, $pages) ?>
 <?php endif; ?>

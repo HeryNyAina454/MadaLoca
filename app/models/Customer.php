@@ -8,6 +8,8 @@ class Customer
     public const SORTS = [
         'nom'      => 'last_name',
         'prenom'   => 'first_name',
+        'telephone' => 'phone',
+        'permis'   => 'license_number',
         'creation' => 'created_at',
     ];
 
@@ -19,7 +21,7 @@ class Customer
         $where = 'deleted_at IS NULL';
         $params = [];
         if ($q !== '') {
-            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $like = like_pattern($q);
             $where .= " AND (first_name LIKE :q ESCAPE '\\' OR last_name LIKE :q ESCAPE '\\'
                         OR phone LIKE :q ESCAPE '\\' OR license_number LIKE :q ESCAPE '\\')";
             $params[':q'] = $like;
