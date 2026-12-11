@@ -1,34 +1,65 @@
-<?php $user = Auth::user(); ?>
+<?php
+$user = Auth::user();
+// Lien du menu actif : la page courante est signalée par aria-current (lecteurs d'écran) et par un soulignement
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$nav = function (string $href, string $label) use ($path): string {
+    $active = $href === '/' ? $path === '/' : str_starts_with($path, $href);
+    return '<a href="' . e($href) . '"' . ($active ? ' aria-current="page"' : '') . '>' . e($label) . '</a>';
+};
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title) ?> · MadaLoca</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
 <header class="topbar">
-    <a class="brand" href="/">MadaLoca</a>
+    <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="32" height="32"> MadaLoca</a>
     <nav aria-label="Menu principal">
-        <a href="/">Accueil</a>
+        <?= $nav('/', 'Accueil') ?>
         <?php if ($user): ?>
-            <a href="/clients">Clients</a>
+            <?php if (in_array($user['role'], ['gestionnaire', 'administrateur'], true)): ?>
+                <?= $nav('/tableau-de-bord', 'Tableau de bord') ?>
+            <?php endif; ?>
+            <?= $nav('/commandes', 'Locations') ?>
+            <?= $nav('/clients', 'Clients') ?>
+            <?= $nav('/produits', 'Produits') ?>
+            <?= $nav('/categories', 'Catégories') ?>
+            <?php if ($user['role'] === 'administrateur'): ?>
+                <?= $nav('/admin/supprimes', 'Éléments supprimés') ?>
+            <?php endif; ?>
         <?php else: ?>
-            <a href="/connexion">Connexion</a>
-            <a href="/inscription">Inscription</a>
+            <?= $nav('/connexion', 'Connexion') ?>
+            <?= $nav('/inscription', 'Inscription') ?>
         <?php endif; ?>
     </nav>
     <?php if ($user): ?>
         <form class="logout" method="post" action="/deconnexion">
             <?= csrf_field() ?>
-            <span><?= e($user['name']) ?> (<?= e($user['role']) ?>)</span>
+            <a href="/profil"><?= e($user['name']) ?> (<?= e($user['role']) ?>)</a>
             <button type="submit">Déconnexion</button>
         </form>
     <?php endif; ?>
 </header>
 <main id="contenu">
+    <?php if ($crumbs): ?>
+        <nav class="crumbs" aria-label="Fil d'Ariane">
+            <ol>
+            <?php foreach ($crumbs as $i => [$label, $href]): ?>
+                <?php if ($href !== null && $i < count($crumbs) - 1): ?>
+                    <li><a href="<?= e($href) ?>"><?= e($label) ?></a></li>
+                <?php else: ?>
+                    <li aria-current="page"><?= e($label) ?></li>
+                <?php endif; ?>
+            <?php endforeach; ?>
+            </ol>
+        </nav>
+    <?php endif; ?>
     <?php foreach ($flashes as $f): ?>
         <div class="flash flash-<?= e($f['type']) ?>" role="<?= $f['type'] === 'error' ? 'alert' : 'status' ?>">
             <?= e($f['message']) ?>
@@ -36,25 +67,7 @@
     <?php endforeach; ?>
     <?= $content ?>
 </main>
-<script>
-// Retour visuel pendant l'envoi : bouton désactivé, indicateur de chargement, texte explicite
-document.addEventListener('submit', function (e) {
-    var form = e.target;
-    if (!form.dataset || !form.dataset.loading) { return; }
-    var btn = form.querySelector('button[type=submit]');
-    if (!btn) { return; }
-    btn.dataset.label = btn.textContent;
-    btn.textContent = form.dataset.loading;
-    btn.setAttribute('aria-busy', 'true');
-    btn.disabled = true;
-});
-// Retour arrière du navigateur : on remet le bouton dans son état normal
-window.addEventListener('pageshow', function () {
-    document.querySelectorAll('button[aria-busy]').forEach(function (b) {
-        b.disabled = false; b.removeAttribute('aria-busy');
-        if (b.dataset.label) { b.textContent = b.dataset.label; }
-    });
-});
-</script>
+<script src="/js/app.js"></script>
+<script src="/js/list.js" defer></script>
 </body>
 </html>

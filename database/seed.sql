@@ -17,18 +17,18 @@ INSERT INTO categories (name, description) VALUES
  ('Pick-up',  'Transport de charges et pistes'),
  ('Options',  'Services et équipements ajoutés à une location');
 
-INSERT INTO products (category_id, kind, name, plate, daily_price, status) VALUES
- (1, 'vehicule', 'Renault Clio',      '1234 TAA', 120000, 'disponible'),
- (1, 'vehicule', 'Peugeot 208',       '2345 TAB', 130000, 'disponible'),
- (1, 'vehicule', 'Toyota Yaris',      '3456 TAC', 125000, 'maintenance'),
- (2, 'vehicule', 'Toyota Land Cruiser','4567 TAD', 250000, 'disponible'),
- (2, 'vehicule', 'Mitsubishi Pajero', '5678 TAE', 240000, 'disponible'),
- (3, 'vehicule', 'Toyota Hiace',      '6789 TAF', 300000, 'disponible'),
- (4, 'vehicule', 'Toyota Hilux',      '7890 TAG', 220000, 'disponible'),
- (4, 'vehicule', 'Isuzu D-Max',       '8901 TAH', 210000, 'disponible'),
- (5, 'option',   'Chauffeur',         NULL,        50000, 'disponible'),
- (5, 'option',   'Siège bébé',        NULL,        10000, 'disponible'),
- (5, 'option',   'GPS',               NULL,        15000, 'disponible');
+INSERT INTO products (category_id, kind, name, plate, daily_price, stock, status) VALUES
+ (1, 'vehicule', 'Renault Clio',      '1234 TAA', 120000, 1, 'disponible'),
+ (1, 'vehicule', 'Peugeot 208',       '2345 TAB', 130000, 1, 'disponible'),
+ (1, 'vehicule', 'Toyota Yaris',      '3456 TAC', 125000, 1, 'maintenance'),
+ (2, 'vehicule', 'Toyota Land Cruiser','4567 TAD', 250000, 1, 'disponible'),
+ (2, 'vehicule', 'Mitsubishi Pajero', '5678 TAE', 240000, 1, 'disponible'),
+ (3, 'vehicule', 'Toyota Hiace',      '6789 TAF', 300000, 1, 'disponible'),
+ (4, 'vehicule', 'Toyota Hilux',      '7890 TAG', 220000, 1, 'disponible'),
+ (4, 'vehicule', 'Isuzu D-Max',       '8901 TAH', 210000, 1, 'disponible'),
+ (5, 'option',   'Chauffeur',         NULL,        50000, 2, 'disponible'),
+ (5, 'option',   'Siège bébé',        NULL,        10000, 3, 'disponible'),
+ (5, 'option',   'GPS',               NULL,        15000, 4, 'disponible');
 
 INSERT INTO customers (first_name, last_name, phone, email, address, license_number) VALUES
  ('Rakoto',    'Andrianina', '034 11 111 11', 'rakoto@example.mg',    'Andoharanofotsy, Antananarivo', 'MG-AB-10001'),
@@ -41,15 +41,17 @@ INSERT INTO customers (first_name, last_name, phone, email, address, license_num
  ('Volana',    'Andriamihaja','033 88 888 88','volana@example.mg',    'Ambohimanarina, Antananarivo',  'MG-AB-10008');
 
 -- Locations (user_id : 3 = employé, 2 = gérante). Statuts variés, sans chevauchement de véhicule.
-INSERT INTO orders (customer_id, user_id, start_date, end_date, status) VALUES
- (1, 3, '2026-11-20', '2026-11-23', 'rendue'),
- (2, 3, '2026-11-25', '2026-11-27', 'rendue'),
- (3, 3, '2026-11-28', '2026-12-01', 'annulee'),
- (4, 2, '2026-12-04', '2026-12-06', 'en_cours'),   -- retour en retard (aujourd'hui : 8 déc.)
- (5, 3, '2026-12-07', '2026-12-10', 'en_cours'),
- (6, 3, '2026-12-12', '2026-12-15', 'reservee'),
- (7, 2, '2026-12-18', '2026-12-22', 'reservee'),
- (1, 3, '2026-12-09', '2026-12-11', 'reservee');
+-- created_at est fixé pour que le tableau de bord ait un historique.
+INSERT INTO orders (customer_id, user_id, start_date, end_date, status, created_at) VALUES
+ (1, 3, '2026-11-20', '2026-11-23', 'rendue', '2026-11-15 08:00:00'),
+ (2, 3, '2026-11-25', '2026-11-27', 'rendue', '2026-11-20 09:30:00'),
+ (3, 3, '2026-11-28', '2026-12-01', 'annulee', '2026-11-22 10:00:00'),
+ (4, 2, '2026-12-04', '2026-12-06', 'en_cours', '2026-11-30 14:00:00'),
+ (5, 3, '2026-12-07', '2026-12-10', 'en_cours', '2026-12-02 11:00:00'),
+ (6, 3, '2026-12-12', '2026-12-15', 'reservee', '2026-12-05 15:00:00'),
+ (7, 2, '2026-12-18', '2026-12-22', 'reservee', '2026-12-07 16:00:00'),
+ (1, 3, '2026-12-09', '2026-12-11', 'reservee', '2026-12-08 08:30:00'),
+ (8, 3, '2026-12-20', '2026-12-21', 'brouillon', '2026-12-08 10:00:00');
 
 INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES
  (1, 1, 1, 120000),
@@ -63,4 +65,12 @@ INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES
  (6, 2, 1, 130000),
  (7, 6, 1, 300000),
  (7, 9, 1, 50000),
- (8, 8, 1, 210000);
+ (8, 8, 1, 210000),
+ (9, 1, 1, 120000),
+ (9, 10, 2, 10000);
+
+-- Total de chaque location : même formule que Order::recalculateTotal
+UPDATE orders SET
+    updated_at = created_at,
+    total = (SELECT COALESCE(SUM(l.unit_price * l.quantity), 0) FROM order_lines l WHERE l.order_id = orders.id)
+          * (CAST(julianday(end_date) - julianday(start_date) AS INTEGER) + 1);

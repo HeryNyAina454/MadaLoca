@@ -5,26 +5,19 @@ class CustomerController
 
     public function index(): void
     {
-        $qs = Flight::request()->query->getData();
-        $q = trim((string) ($qs['q'] ?? ''));
-        $sort = (string) ($qs['tri'] ?? 'nom');
-        if (!isset(Customer::SORTS[$sort])) {
-            $sort = 'nom';
-        }
-        $dir = (($qs['ordre'] ?? 'asc') === 'desc') ? 'desc' : 'asc';
-        $page = (int) ($qs['page'] ?? 1);
-
-        [$customers, $total, $page, $pages] = Customer::paginate($q, $sort, $dir, $page);
+        $params = list_params(Customer::SORTS, 'nom');
+        [$customers, $total, $page, $pages] = Customer::paginate($params['q'], $params['tri'], $params['ordre'], $params['page']);
 
         // On mémorise la liste (recherche, tri, page) pour y revenir depuis la fiche
         $_SESSION['clients_list_url'] = $_SERVER['REQUEST_URI'] ?? self::LIST_PATH;
 
+        unset($params['page']);
         page('customers/index', [
             'customers' => $customers,
             'total'     => $total,
             'page'      => $page,
             'pages'     => $pages,
-            'params'    => ['q' => $q, 'tri' => $sort, 'ordre' => $dir],
+            'params'    => $params,
         ], 200, 'Clients');
     }
 
@@ -37,7 +30,8 @@ class CustomerController
         page('customers/show', [
             'customer' => $customer,
             'orders'   => Customer::orders((int) $id),
-            'back'     => $_SESSION['clients_list_url'] ?? self::LIST_PATH,
+            'crumbs'   => crumbs(['Clients', remembered_list('clients_list_url', self::LIST_PATH)],
+                                 [$customer['first_name'] . ' ' . $customer['last_name'], null]),
             'canDelete' => Auth::hasRole(['gestionnaire', 'administrateur']),
         ], 200, $customer['first_name'] . ' ' . $customer['last_name']);
     }
@@ -50,7 +44,7 @@ class CustomerController
 
     public function store(): void
     {
-        if (!$this->checkCsrf()) {
+        if (!$this->checkCsrf() || !once_or_redirect('/clients')) {
             return;
         }
         [$values, $errors] = Customer::validate(Flight::request()->data->getData());
@@ -120,6 +114,9 @@ class CustomerController
             return;
         }
         page('customers/delete', [
+            'crumbs'    => crumbs(['Clients', remembered_list('clients_list_url', self::LIST_PATH)],
+                                  [$customer['first_name'] . ' ' . $customer['last_name'], '/clients/' . $customer['id']],
+                                  ['Supprimer', null]),
             'customer'  => $customer,
             'hasActive' => Customer::hasActiveOrders((int) $id),
         ], 200, 'Supprimer le client');
@@ -132,7 +129,7 @@ class CustomerController
             return;
         }
         if (Customer::hasActiveOrders((int) $id)) {
-            flash('error', 'Erreur : ce client a des locations réservées ou en cours. Terminez-les ou annulez-les avant de le supprimer.');
+            flash('error', 'Erreur : ce client a des locations en brouillon, réservées ou en cours. Terminez-les ou annulez-les avant de le supprimer.');
             Flight::redirect("/clients/$id", 303);
             return;
         }
@@ -166,7 +163,13 @@ class CustomerController
 
     private function form(array $values, array $errors, string $action, string $title, string $submit, int $status = 200): void
     {
+        $crumbs = isset($values['id'])
+            ? crumbs(['Clients', remembered_list('clients_list_url', self::LIST_PATH)],
+                     [trim(($values['first_name'] ?? '') . ' ' . ($values['last_name'] ?? '')) ?: 'Client', '/clients/' . $values['id']],
+                     ['Modifier', null])
+            : crumbs(['Clients', remembered_list('clients_list_url', self::LIST_PATH)], ['Nouveau client', null]);
         page('customers/form', [
+            'crumbs' => $crumbs,
             'values' => $values, 'errors' => $errors, 'action' => $action,
             'heading' => $title, 'submit' => $submit,
             'cancel' => isset($values['id']) ? '/clients/' . $values['id'] : '/clients',

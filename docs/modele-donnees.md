@@ -33,8 +33,10 @@ erDiagram
     }
     CATEGORIES {
         integer id PK
-        text name UK
+        text name "unique parmi les non supprimées"
         text description
+        text created_at
+        text deleted_at "suppression logique"
     }
     PRODUCTS {
         integer id PK
@@ -42,7 +44,8 @@ erDiagram
         text kind "vehicule ou option"
         text name
         text plate "unique parmi les non supprimés"
-        integer daily_price
+        integer daily_price "prix par jour, >= 0"
+        integer stock "exemplaires louables, >= 0 ; 1 max pour un véhicule"
         text status "disponible ou maintenance"
         text created_at
         text deleted_at "suppression logique"
@@ -53,15 +56,17 @@ erDiagram
         integer user_id FK
         text start_date
         text end_date
-        text status "reservee, en_cours, rendue, annulee"
+        text status "brouillon, reservee, en_cours, rendue, annulee"
+        integer total "recalculé à chaque modification des lignes"
         text created_at
+        text updated_at
         text deleted_at "suppression logique"
     }
     ORDER_LINES {
         integer id PK
         integer order_id FK
         integer product_id FK
-        integer quantity
-        integer unit_price
+        integer quantity "> 0"
+        integer unit_price "prix copié au moment de l'ajout"
     }
 ```
