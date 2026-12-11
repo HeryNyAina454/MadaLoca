@@ -30,7 +30,7 @@
 <?php else: ?>
     <p class="count" aria-live="polite"><?= (int) $total ?> client<?= $total > 1 ? 's' : '' ?> — page <?= (int) $page ?> sur <?= (int) $pages ?></p>
     <div class="table-wrap">
-    <table>
+    <table class="stack">
         <thead>
             <tr>
                 <?= sort_header($base, $params, 'nom', 'Nom') ?>
@@ -43,11 +43,11 @@
         <tbody>
         <?php foreach ($customers as $c): ?>
             <tr>
-                <td><?= e($c['last_name']) ?></td>
-                <td><?= e($c['first_name']) ?></td>
-                <td><?= e($c['phone']) ?></td>
-                <td><?= e($c['license_number']) ?></td>
-                <td><a href="/clients/<?= (int) $c['id'] ?>">Voir la fiche</a></td>
+                <td data-label="Nom"><?= e($c['last_name']) ?></td>
+                <td data-label="Prénom"><?= e($c['first_name']) ?></td>
+                <td data-label="Téléphone"><?= e($c['phone']) ?></td>
+                <td data-label="Permis"><?= e($c['license_number']) ?></td>
+                <td class="row-link"><a href="/clients/<?= (int) $c['id'] ?>">Voir la fiche</a></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

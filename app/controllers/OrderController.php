@@ -49,7 +49,7 @@ class OrderController
             'canEdit'     => Order::canEdit($order, $user),
             'transitions' => Order::allowedTransitions($order, $user),
             'canDelete'   => Auth::hasRole(Order::MANAGER_ROLES) && in_array($order['status'], Order::DELETABLE_STATUSES, true),
-            'back'        => $_SESSION['commandes_list_url'] ?? self::LIST_PATH,
+            'crumbs'      => crumbs(['Locations', remembered_list('commandes_list_url', self::LIST_PATH)], ['Location n° ' . (int) $id, null]),
         ], 200, 'Location n° ' . (int) $id);
     }
 
@@ -155,6 +155,8 @@ class OrderController
         }
         $deletable = in_array($order['status'], Order::DELETABLE_STATUSES, true);
         page('confirm-delete', [
+            'crumbs'      => crumbs(['Locations', remembered_list('commandes_list_url', self::LIST_PATH)],
+                                    ['Location n° ' . (int) $id, "/commandes/$id"], ['Supprimer', null]),
             'heading'     => 'Supprimer la location n° ' . (int) $id . ' ?',
             'what'        => 'Location de ' . $order['first_name'] . ' ' . $order['last_name'] . ' du ' . $order['start_date'] . ' au ' . $order['end_date'],
             'consequence' => 'La location disparaîtra des listes et du tableau de bord. Ses lignes restent en base jusqu\'à une suppression définitive par l\'administrateur.',
@@ -218,7 +220,11 @@ class OrderController
         }
         $values['rows'] = $rows;
 
+        $list = ['Locations', remembered_list('commandes_list_url', self::LIST_PATH)];
         page('orders/form', [
+            'crumbs'    => isset($values['id'])
+                ? crumbs($list, ['Location n° ' . (int) $values['id'], '/commandes/' . $values['id']], ['Modifier', null])
+                : crumbs($list, ['Nouvelle location', null]),
             'values'    => $values,
             'errors'    => $errors,
             'action'    => $action,

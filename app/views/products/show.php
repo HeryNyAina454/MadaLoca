@@ -1,4 +1,3 @@
-<p><a href="<?= e($back) ?>">← Retour à la liste</a></p>
 <div class="head">
     <h1><?= e($product['name']) ?></h1>
     <?php if ($canEdit): ?>

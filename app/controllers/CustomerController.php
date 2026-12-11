@@ -30,7 +30,8 @@ class CustomerController
         page('customers/show', [
             'customer' => $customer,
             'orders'   => Customer::orders((int) $id),
-            'back'     => $_SESSION['clients_list_url'] ?? self::LIST_PATH,
+            'crumbs'   => crumbs(['Clients', remembered_list('clients_list_url', self::LIST_PATH)],
+                                 [$customer['first_name'] . ' ' . $customer['last_name'], null]),
             'canDelete' => Auth::hasRole(['gestionnaire', 'administrateur']),
         ], 200, $customer['first_name'] . ' ' . $customer['last_name']);
     }
@@ -113,6 +114,9 @@ class CustomerController
             return;
         }
         page('customers/delete', [
+            'crumbs'    => crumbs(['Clients', remembered_list('clients_list_url', self::LIST_PATH)],
+                                  [$customer['first_name'] . ' ' . $customer['last_name'], '/clients/' . $customer['id']],
+                                  ['Supprimer', null]),
             'customer'  => $customer,
             'hasActive' => Customer::hasActiveOrders((int) $id),
         ], 200, 'Supprimer le client');
@@ -159,7 +163,13 @@ class CustomerController
 
     private function form(array $values, array $errors, string $action, string $title, string $submit, int $status = 200): void
     {
+        $crumbs = isset($values['id'])
+            ? crumbs(['Clients', remembered_list('clients_list_url', self::LIST_PATH)],
+                     [trim(($values['first_name'] ?? '') . ' ' . ($values['last_name'] ?? '')) ?: 'Client', '/clients/' . $values['id']],
+                     ['Modifier', null])
+            : crumbs(['Clients', remembered_list('clients_list_url', self::LIST_PATH)], ['Nouveau client', null]);
         page('customers/form', [
+            'crumbs' => $crumbs,
             'values' => $values, 'errors' => $errors, 'action' => $action,
             'heading' => $title, 'submit' => $submit,
             'cancel' => isset($values['id']) ? '/clients/' . $values['id'] : '/clients',

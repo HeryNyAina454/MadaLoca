@@ -14,14 +14,14 @@
     </div>
 <?php else: ?>
     <div class="table-wrap">
-    <table>
+    <table class="stack">
         <thead><tr><th>Nom</th><th>Description</th><th class="num">Produits</th><?= $canEdit ? '<th><span class="sr-only">Actions</span></th>' : '' ?></tr></thead>
         <tbody>
         <?php foreach ($categories as $c): ?>
             <tr>
-                <td><?= e($c['name']) ?></td>
-                <td><?= $c['description'] ? e($c['description']) : '—' ?></td>
-                <td class="num"><?= (int) $c['product_count'] ?></td>
+                <td data-label="Nom"><?= e($c['name']) ?></td>
+                <td data-label="Description"><?= $c['description'] ? e($c['description']) : '—' ?></td>
+                <td class="num" data-label="Produits"><?= (int) $c['product_count'] ?></td>
                 <?php if ($canEdit): ?>
                     <td class="row-actions">
                         <a href="/categories/<?= (int) $c['id'] ?>/modifier">Modifier</a>

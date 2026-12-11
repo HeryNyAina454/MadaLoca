@@ -1,6 +1,5 @@
 <?php
 ?>
-<p><a href="<?= e($back) ?>">← Retour à la liste</a></p>
 <div class="head">
     <h1><?= e($customer['first_name'] . ' ' . $customer['last_name']) ?></h1>
     <div class="actions">
@@ -22,7 +21,10 @@
 
 <h2>Locations de ce client</h2>
 <?php if ($orders === []): ?>
-    <div class="empty"><p>Ce client n'a encore aucune location.</p></div>
+    <div class="empty">
+        <p>Ce client n'a encore aucune location.</p>
+        <p><a class="btn" href="/commandes/nouvelle?client=<?= (int) $customer['id'] ?>">Créer sa première location</a></p>
+    </div>
 <?php else: ?>
     <div class="table-wrap">
     <table>
