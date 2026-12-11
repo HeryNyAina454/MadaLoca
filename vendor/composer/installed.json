@@ -45,7 +45,7 @@
             },
             "time": "2026-10-27T13:05:27+00:00",
             "type": "library",
-            "installation-source": "source",
+            "installation-source": "dist",
             "autoload": {
                 "files": [
                     "flight/autoload.php"
