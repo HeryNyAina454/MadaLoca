@@ -1,0 +1,117 @@
+-- MadaLoca : schéma SQLite
+-- Dates au format ISO 'AAAA-MM-JJ' (TEXT), montants en Ariary (entiers).
+-- Les clés étrangères sont désactivées par défaut dans SQLite : cette ligne ne vaut
+-- que pour l'exécution du script. La connexion PDO de l'application doit aussi l'activer.
+PRAGMA foreign_keys = ON;
+
+DROP TABLE IF EXISTS order_lines;
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS products;
+DROP TABLE IF EXISTS categories;
+DROP TABLE IF EXISTS customers;
+DROP TABLE IF EXISTS users;
+
+-- Comptes de l'application (employés, gérant, administrateur)
+CREATE TABLE users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    name          TEXT    NOT NULL CHECK (length(name) BETWEEN 2 AND 100),
+    email         TEXT    NOT NULL UNIQUE,
+    password_hash TEXT    NOT NULL,
+    role          TEXT    NOT NULL DEFAULT 'utilisateur'
+                  CHECK (role IN ('utilisateur', 'gestionnaire', 'administrateur')),
+    is_active     INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    failed_logins INTEGER NOT NULL DEFAULT 0,   -- échecs de connexion consécutifs
+    locked_until  TEXT,                         -- compte bloqué jusqu'à cette date (UTC)
+    created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Clients de l'agence (suppression logique : deleted_at)
+CREATE TABLE customers (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    first_name     TEXT NOT NULL CHECK (length(first_name) BETWEEN 1 AND 100),
+    last_name      TEXT NOT NULL CHECK (length(last_name) BETWEEN 1 AND 100),
+    phone          TEXT NOT NULL,
+    email          TEXT,
+    address        TEXT,
+    license_number TEXT NOT NULL,          -- numéro de permis de conduire
+    created_at     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at     TEXT
+);
+-- Unicité du permis uniquement parmi les clients non supprimés
+CREATE UNIQUE INDEX ux_customers_license
+    ON customers (license_number) WHERE deleted_at IS NULL;
+
+-- Catégories de véhicules et d'options (suppression logique : deleted_at)
+CREATE TABLE categories (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 60),
+    description TEXT CHECK (description IS NULL OR length(description) <= 255),
+    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at  TEXT
+);
+-- Nom unique parmi les catégories non supprimées (on peut recréer un nom supprimé)
+CREATE UNIQUE INDEX ux_categories_name
+    ON categories (lower(name)) WHERE deleted_at IS NULL;
+
+-- Véhicules et options (chauffeur, siège bébé...), suppression logique
+CREATE TABLE products (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    category_id INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+    kind        TEXT    NOT NULL DEFAULT 'vehicule' CHECK (kind IN ('vehicule', 'option')),
+    name        TEXT    NOT NULL CHECK (length(name) BETWEEN 2 AND 100), -- ex. « Toyota Hilux »
+    plate       TEXT,                       -- immatriculation (véhicules seulement)
+    daily_price INTEGER NOT NULL CHECK (daily_price >= 0),          -- prix par jour, en Ariary
+    -- Stock = nombre d'exemplaires louables en même temps.
+    -- Un véhicule (une immatriculation) vaut 1 ; une option peut en avoir plusieurs (3 sièges bébé).
+    stock       INTEGER NOT NULL DEFAULT 1 CHECK (stock >= 0),
+    status      TEXT    NOT NULL DEFAULT 'disponible'
+                CHECK (status IN ('disponible', 'maintenance')),
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at  TEXT,
+    CHECK ((kind = 'vehicule' AND plate IS NOT NULL) OR (kind = 'option' AND plate IS NULL)),
+    CHECK (kind = 'option' OR stock <= 1)
+);
+CREATE UNIQUE INDEX ux_products_plate
+    ON products (plate) WHERE plate IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX ix_products_category ON products (category_id);
+
+-- Locations (commandes).
+-- Statuts : brouillon (draft) -> reservee (validated) -> en_cours (delivered : véhicule remis)
+--           -> rendue (véhicule revenu) ; annulee (cancelled) depuis brouillon ou reservee.
+-- total = somme(unit_price x quantity) x nombre de jours. Il est recalculé par l'application
+-- (Order::recalculateTotal) à chaque modification des lignes ou des dates.
+CREATE TABLE orders (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL REFERENCES customers (id) ON DELETE RESTRICT,
+    user_id     INTEGER NOT NULL REFERENCES users (id)     ON DELETE RESTRICT, -- employé qui a saisi
+    start_date  TEXT    NOT NULL,           -- 1er jour de location (inclus)
+    end_date    TEXT    NOT NULL,           -- dernier jour de location (inclus)
+    status      TEXT    NOT NULL DEFAULT 'brouillon'
+                CHECK (status IN ('brouillon', 'reservee', 'en_cours', 'rendue', 'annulee')),
+    total       INTEGER NOT NULL DEFAULT 0 CHECK (total >= 0),  -- en Ariary
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at  TEXT,
+    CHECK (end_date >= start_date)
+);
+CREATE INDEX ix_orders_customer ON orders (customer_id);
+CREATE INDEX ix_orders_user     ON orders (user_id);
+CREATE INDEX ix_orders_status   ON orders (status);
+CREATE INDEX ix_orders_dates    ON orders (start_date, end_date);
+
+-- Suppression : voir docs/suppression.md (logique pour le gestionnaire, définitive pour l'administrateur).
+-- ON DELETE RESTRICT partout : la base refuse d'effacer une ligne encore utilisée ailleurs.
+
+-- Lignes d'une location : un véhicule ou une option.
+-- unit_price = prix par jour COPIÉ au moment de l'ajout : un changement de tarif ne modifie pas les anciennes locations.
+CREATE TABLE order_lines (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id   INTEGER NOT NULL REFERENCES orders (id)   ON DELETE RESTRICT,
+    product_id INTEGER NOT NULL REFERENCES products (id) ON DELETE RESTRICT,
+    quantity   INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    unit_price INTEGER NOT NULL CHECK (unit_price >= 0),
+    UNIQUE (order_id, product_id)
+);
+CREATE INDEX ix_order_lines_order   ON order_lines (order_id);
+CREATE INDEX ix_order_lines_product ON order_lines (product_id);
