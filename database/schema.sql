@@ -100,9 +100,6 @@ CREATE INDEX ix_orders_user     ON orders (user_id);
 CREATE INDEX ix_orders_status   ON orders (status);
 CREATE INDEX ix_orders_dates    ON orders (start_date, end_date);
 
--- Suppression : voir docs/suppression.md (logique pour le gestionnaire, définitive pour l'administrateur).
--- ON DELETE RESTRICT partout : la base refuse d'effacer une ligne encore utilisée ailleurs.
-
 -- Lignes d'une location : un véhicule ou une option.
 -- unit_price = prix par jour COPIÉ au moment de l'ajout : un changement de tarif ne modifie pas les anciennes locations.
 CREATE TABLE order_lines (
