@@ -1,0 +1,12 @@
+# Dépendances installées par Composer
+vendor/
+
+# Base de données SQLite (recréée par schema.sql et seed.sql)
+*.sqlite
+*.db
+
+# Fichiers de configuration locaux et secrets
+.env
+
+# Fichiers d'éditeur et de système
+.vscode/
