@@ -14,6 +14,9 @@
     <nav aria-label="Menu principal">
         <a href="/">Accueil</a>
         <?php if ($user): ?>
+            <?php if (in_array($user['role'], ['gestionnaire', 'administrateur'], true)): ?>
+                <a href="/tableau-de-bord">Tableau de bord</a>
+            <?php endif; ?>
             <a href="/commandes">Locations</a>
             <a href="/clients">Clients</a>
             <a href="/produits">Produits</a>

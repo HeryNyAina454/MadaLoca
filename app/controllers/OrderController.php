@@ -9,7 +9,7 @@ class OrderController
     public function index(): void
     {
         $params = list_params(Order::SORTS, 'debut', 'desc');
-        $params['statut'] = filter_param('statut', array_keys(Order::STATUSES));
+        $params['statut'] = filter_param('statut', array_merge(array_keys(Order::STATUSES), array_keys(Order::STATUS_GROUPS)));
         $params['du'] = date_param('du');
         $params['au'] = date_param('au');
         $params['mes'] = filter_param('mes', ['1']);

@@ -119,5 +119,22 @@ td a { display: inline-flex; align-items: center; min-height: var(--target); }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: var(--s2) var(--s4); background: var(--surface); padding: var(--s3); border: 1px solid var(--line); border-radius: 6px; }
 .details dt { font-weight: 600; } .details dd { margin: 0; }
 
+/* Tableau de bord : cartes d'indicateurs et graphique */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--s3); margin: var(--s3) 0; }
+.kpi { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3); background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 6px; color: var(--ink); text-decoration: none; }
+.kpi:hover { border-color: var(--brand); }
+.kpi-label { font-weight: 600; color: var(--muted); }
+.kpi-value { font-size: 1.75rem; font-weight: 700; color: var(--ink); }
+.kpi-sub { color: var(--muted); font-size: .875rem; }
+.chart { margin: 0 0 var(--s3); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: var(--s3); }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .bar { fill: var(--brand); }
+.chart .bar:hover { fill: #1e40af; }
+.chart .grid { stroke: #e5e7eb; }
+.chart .baseline { stroke: var(--muted); }
+.chart .axis { fill: var(--muted); font-size: 12px; }
+.chart figcaption { color: var(--muted); font-size: .875rem; margin-top: var(--s2); }
+details summary { cursor: pointer; min-height: var(--target); display: flex; align-items: center; color: var(--brand); }
+
 /* Petits écrans : le tableau défile, le menu passe à la ligne */
 @media (max-width: 40rem) { main { padding: var(--s3); } .details { grid-template-columns: 1fr; } }

@@ -81,3 +81,6 @@ Flight::group('/admin/supprimes', function ($router) {
     $router->get('/@type:clients|produits|categories|commandes/@id:[0-9]+',  [AdminController::class, 'confirmPurge']);
     $router->post('/@type:clients|produits|categories|commandes/@id:[0-9]+', [AdminController::class, 'purge']);
 }, [$admins]);
+
+// --- Tableau de bord : gestionnaire et administrateur ---
+Flight::route('GET /tableau-de-bord', [DashboardController::class, 'index'])->addMiddleware($managers);
