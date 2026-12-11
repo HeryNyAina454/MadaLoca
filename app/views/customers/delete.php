@@ -4,7 +4,7 @@
 
 <?php if ($hasActive): ?>
     <div class="flash flash-error" role="alert">
-        Erreur : ce client a des locations en brouillon, réservées ou en cours. Il ne peut pas être supprimé tant qu'elles ne sont pas terminées ou annulées.
+        Erreur : ce client a des locations réservées ou en cours. Il ne peut pas être supprimé tant qu'elles ne sont pas terminées ou annulées.
     </div>
     <p><a class="btn" href="/clients/<?= (int) $customer['id'] ?>">Retour à la fiche</a></p>
 <?php else: ?>

@@ -132,7 +132,7 @@ class CustomerController
             return;
         }
         if (Customer::hasActiveOrders((int) $id)) {
-            flash('error', 'Erreur : ce client a des locations en brouillon, réservées ou en cours. Terminez-les ou annulez-les avant de le supprimer.');
+            flash('error', 'Erreur : ce client a des locations réservées ou en cours. Terminez-les ou annulez-les avant de le supprimer.');
             Flight::redirect("/clients/$id", 303);
             return;
         }

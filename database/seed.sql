@@ -41,17 +41,15 @@ INSERT INTO customers (first_name, last_name, phone, email, address, license_num
  ('Volana',    'Andriamihaja','033 88 888 88','volana@example.mg',    'Ambohimanarina, Antananarivo',  'MG-AB-10008');
 
 -- Locations (user_id : 3 = employé, 2 = gérante). Statuts variés, sans chevauchement de véhicule.
--- created_at est fixé pour que le tableau de bord ait un historique.
-INSERT INTO orders (customer_id, user_id, start_date, end_date, status, created_at) VALUES
- (1, 3, '2026-11-20', '2026-11-23', 'rendue', '2026-11-15 08:00:00'),
- (2, 3, '2026-11-25', '2026-11-27', 'rendue', '2026-11-20 09:30:00'),
- (3, 3, '2026-11-28', '2026-12-01', 'annulee', '2026-11-22 10:00:00'),
- (4, 2, '2026-12-04', '2026-12-06', 'en_cours', '2026-11-30 14:00:00'),
- (5, 3, '2026-12-07', '2026-12-10', 'en_cours', '2026-12-02 11:00:00'),
- (6, 3, '2026-12-12', '2026-12-15', 'reservee', '2026-12-05 15:00:00'),
- (7, 2, '2026-12-18', '2026-12-22', 'reservee', '2026-12-07 16:00:00'),
- (1, 3, '2026-12-09', '2026-12-11', 'reservee', '2026-12-08 08:30:00'),
- (8, 3, '2026-12-20', '2026-12-21', 'brouillon', '2026-12-08 10:00:00');
+INSERT INTO orders (customer_id, user_id, start_date, end_date, status) VALUES
+ (1, 3, '2026-11-20', '2026-11-23', 'rendue'),
+ (2, 3, '2026-11-25', '2026-11-27', 'rendue'),
+ (3, 3, '2026-11-28', '2026-12-01', 'annulee'),
+ (4, 2, '2026-12-04', '2026-12-06', 'en_cours'),   -- retour en retard (aujourd'hui : 8 déc.)
+ (5, 3, '2026-12-07', '2026-12-10', 'en_cours'),
+ (6, 3, '2026-12-12', '2026-12-15', 'reservee'),
+ (7, 2, '2026-12-18', '2026-12-22', 'reservee'),
+ (1, 3, '2026-12-09', '2026-12-11', 'reservee');
 
 INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES
  (1, 1, 1, 120000),
@@ -65,12 +63,4 @@ INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES
  (6, 2, 1, 130000),
  (7, 6, 1, 300000),
  (7, 9, 1, 50000),
- (8, 8, 1, 210000),
- (9, 1, 1, 120000),
- (9, 10, 2, 10000);
-
--- Total de chaque location : même formule que Order::recalculateTotal
-UPDATE orders SET
-    updated_at = created_at,
-    total = (SELECT COALESCE(SUM(l.unit_price * l.quantity), 0) FROM order_lines l WHERE l.order_id = orders.id)
-          * (CAST(julianday(end_date) - julianday(start_date) AS INTEGER) + 1);
+ (8, 8, 1, 210000);

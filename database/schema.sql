@@ -72,22 +72,16 @@ CREATE UNIQUE INDEX ux_products_plate
     ON products (plate) WHERE plate IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX ix_products_category ON products (category_id);
 
--- Locations (commandes).
--- Statuts : brouillon (draft) -> reservee (validated) -> en_cours (delivered : véhicule remis)
---           -> rendue (véhicule revenu) ; annulee (cancelled) depuis brouillon ou reservee.
--- total = somme(unit_price x quantity) x nombre de jours. Il est recalculé par l'application
--- (Order::recalculateTotal) à chaque modification des lignes ou des dates.
+-- Locations (commandes). Le total n'est pas stocké : il se calcule depuis les lignes.
 CREATE TABLE orders (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     customer_id INTEGER NOT NULL REFERENCES customers (id) ON DELETE RESTRICT,
-    user_id     INTEGER NOT NULL REFERENCES users (id)     ON DELETE RESTRICT, -- employé qui a saisi
+    user_id     INTEGER NOT NULL REFERENCES users (id)     ON DELETE RESTRICT,
     start_date  TEXT    NOT NULL,           -- 1er jour de location (inclus)
     end_date    TEXT    NOT NULL,           -- dernier jour de location (inclus)
-    status      TEXT    NOT NULL DEFAULT 'brouillon'
-                CHECK (status IN ('brouillon', 'reservee', 'en_cours', 'rendue', 'annulee')),
-    total       INTEGER NOT NULL DEFAULT 0 CHECK (total >= 0),  -- en Ariary
+    status      TEXT    NOT NULL DEFAULT 'reservee'
+                CHECK (status IN ('reservee', 'en_cours', 'rendue', 'annulee')),
     created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at  TEXT,
     CHECK (end_date >= start_date)
 );
@@ -96,8 +90,7 @@ CREATE INDEX ix_orders_user     ON orders (user_id);
 CREATE INDEX ix_orders_status   ON orders (status);
 CREATE INDEX ix_orders_dates    ON orders (start_date, end_date);
 
--- Lignes d'une location : un véhicule ou une option.
--- unit_price = prix par jour COPIÉ au moment de l'ajout : un changement de tarif ne modifie pas les anciennes locations.
+-- Lignes d'une location : un véhicule ou une option, au prix du jour de la location
 CREATE TABLE order_lines (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id   INTEGER NOT NULL REFERENCES orders (id)   ON DELETE RESTRICT,

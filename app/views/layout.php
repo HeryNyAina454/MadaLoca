@@ -14,7 +14,6 @@
     <nav aria-label="Menu principal">
         <a href="/">Accueil</a>
         <?php if ($user): ?>
-            <a href="/commandes">Locations</a>
             <a href="/clients">Clients</a>
             <a href="/produits">Produits</a>
             <a href="/categories">Catégories</a>
@@ -43,11 +42,6 @@
 // Retour visuel pendant l'envoi : bouton désactivé, indicateur de chargement, texte explicite
 document.addEventListener('submit', function (e) {
     var form = e.target;
-    // Confirmation avant une action importante (annulation d'une location...)
-    if (form.dataset && form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
-        e.preventDefault();
-        return;
-    }
     if (!form.dataset || !form.dataset.loading) { return; }
     var btn = form.querySelector('button[type=submit]');
     if (!btn) { return; }

@@ -11,7 +11,7 @@ class Customer
         'creation' => 'created_at',
     ];
 
-    public const ACTIVE_ORDER_STATUSES = ['brouillon', 'reservee', 'en_cours'];
+    public const ACTIVE_ORDER_STATUSES = ['reservee', 'en_cours'];
 
     /** Liste paginée : [lignes, total de lignes, page réelle, nombre de pages]. */
     public static function paginate(string $q, string $sortKey, string $dir, int $page): array
@@ -58,13 +58,17 @@ class Customer
         return $stmt->fetch() ?: null;
     }
 
-    /** Locations du client (le total est stocké dans orders et recalculé à chaque modification). */
+    /** Locations du client avec leur total, en une seule requête (pas de N+1). */
     public static function orders(int $customerId): array
     {
         $stmt = db()->prepare(
-            "SELECT o.id, o.start_date, o.end_date, o.status, o.total
+            "SELECT o.id, o.start_date, o.end_date, o.status,
+                    COALESCE(SUM(l.unit_price * l.quantity), 0)
+                      * (CAST(julianday(o.end_date) - julianday(o.start_date) AS INTEGER) + 1) AS total
              FROM orders o
+             LEFT JOIN order_lines l ON l.order_id = o.id
              WHERE o.customer_id = ? AND o.deleted_at IS NULL
+             GROUP BY o.id
              ORDER BY o.start_date DESC, o.id DESC"
         );
         $stmt->execute([$customerId]);

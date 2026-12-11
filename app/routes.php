@@ -51,15 +51,3 @@ Flight::group('/categories', function ($router) {
     $router->get('/@id:[0-9]+/modifier',      [CategoryController::class, 'edit']);
     $router->post('/@id:[0-9]+/modifier',     [CategoryController::class, 'update']);
 }, [$managers]);
-
-// --- Locations (commandes) : tous les connectés ---
-// Les droits fins (sa propre location, annulation par le gestionnaire) sont vérifiés dans OrderController.
-Flight::group('/commandes', function ($router) {
-    $router->get('',                          [OrderController::class, 'index']);
-    $router->get('/nouvelle',                 [OrderController::class, 'create']);
-    $router->post('',                         [OrderController::class, 'store']);
-    $router->get('/@id:[0-9]+',               [OrderController::class, 'show']);
-    $router->get('/@id:[0-9]+/modifier',      [OrderController::class, 'edit']);
-    $router->post('/@id:[0-9]+/modifier',     [OrderController::class, 'update']);
-    $router->post('/@id:[0-9]+/statut',       [OrderController::class, 'status']);
-}, [$connected]);
