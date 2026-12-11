@@ -20,7 +20,7 @@
         — <?= e($order['phone']) ?>, permis <?= e($order['license_number']) ?>
     </dd>
     <dt>Période</dt><dd>du <?= e($order['start_date']) ?> au <?= e($order['end_date']) ?> (<?= (int) $order['days'] ?> jour<?= $order['days'] > 1 ? 's' : '' ?>)</dd>
-    <dt>Saisie par</dt><dd><?= e($order['user_name']) ?>, le <?= e(substr($order['created_at'], 0, 10)) ?></dd>
+    <dt>Saisie par</dt><dd><?= e($order['user_name']) ?>, le <?= e(local_time($order['created_at'])) ?></dd>
 </dl>
 
 <h2>Lignes</h2>
@@ -44,6 +44,10 @@
 </table>
 </div>
 <p class="hint">Le prix unitaire est celui du jour où la ligne a été ajoutée : un changement de tarif ne modifie pas cette location.</p>
+
+<?php if ($canDelete): ?>
+    <p><a class="btn btn-danger" href="/commandes/<?= (int) $order['id'] ?>/supprimer">Supprimer cette location</a></p>
+<?php endif; ?>
 
 <?php if ($transitions): ?>
     <h2>Changer le statut</h2>

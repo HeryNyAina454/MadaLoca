@@ -42,13 +42,17 @@ CREATE TABLE customers (
 CREATE UNIQUE INDEX ux_customers_license
     ON customers (license_number) WHERE deleted_at IS NULL;
 
--- Catégories de véhicules et d'options
+-- Catégories de véhicules et d'options (suppression logique : deleted_at)
 CREATE TABLE categories (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    name        TEXT NOT NULL UNIQUE CHECK (length(name) BETWEEN 2 AND 60),
+    name        TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 60),
     description TEXT CHECK (description IS NULL OR length(description) <= 255),
-    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at  TEXT
 );
+-- Nom unique parmi les catégories non supprimées (on peut recréer un nom supprimé)
+CREATE UNIQUE INDEX ux_categories_name
+    ON categories (lower(name)) WHERE deleted_at IS NULL;
 
 -- Véhicules et options (chauffeur, siège bébé...), suppression logique
 CREATE TABLE products (

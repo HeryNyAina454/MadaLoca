@@ -18,6 +18,9 @@
             <a href="/clients">Clients</a>
             <a href="/produits">Produits</a>
             <a href="/categories">Catégories</a>
+            <?php if ($user['role'] === 'administrateur'): ?>
+                <a href="/admin/supprimes">Éléments supprimés</a>
+            <?php endif; ?>
         <?php else: ?>
             <a href="/connexion">Connexion</a>
             <a href="/inscription">Inscription</a>

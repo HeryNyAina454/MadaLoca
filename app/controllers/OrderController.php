@@ -48,6 +48,7 @@ class OrderController
             'lines'       => Order::lines((int) $id),
             'canEdit'     => Order::canEdit($order, $user),
             'transitions' => Order::allowedTransitions($order, $user),
+            'canDelete'   => Auth::hasRole(Order::MANAGER_ROLES) && in_array($order['status'], Order::DELETABLE_STATUSES, true),
             'back'        => $_SESSION['commandes_list_url'] ?? self::LIST_PATH,
         ], 200, 'Location n° ' . (int) $id);
     }
@@ -143,6 +144,41 @@ class OrderController
             flash('error', 'Erreur : la location a été modifiée entre-temps. Vérifiez son statut.');
         }
         Flight::redirect("/commandes/$id", 303);
+    }
+
+    /** Confirmation avant la suppression logique (gestionnaire) : brouillons et locations annulées seulement. */
+    public function confirmDelete(string $id): void
+    {
+        $order = $this->findOr404((int) $id);
+        if ($order === null) {
+            return;
+        }
+        $deletable = in_array($order['status'], Order::DELETABLE_STATUSES, true);
+        page('confirm-delete', [
+            'heading'     => 'Supprimer la location n° ' . (int) $id . ' ?',
+            'what'        => 'Location de ' . $order['first_name'] . ' ' . $order['last_name'] . ' du ' . $order['start_date'] . ' au ' . $order['end_date'],
+            'consequence' => 'La location disparaîtra des listes et du tableau de bord. Ses lignes restent en base jusqu\'à une suppression définitive par l\'administrateur.',
+            'blocked'     => $deletable ? null : 'seule une location en brouillon ou annulée peut être supprimée. Une location réservée doit d\'abord être annulée ; une location en cours ou rendue fait partie de l\'historique.',
+            'action'      => "/commandes/$id/supprimer",
+            'button'      => 'Oui, supprimer cette location',
+            'cancel'      => "/commandes/$id",
+        ], 200, 'Supprimer la location');
+    }
+
+    public function destroy(string $id): void
+    {
+        $order = $this->findOr404((int) $id);
+        if ($order === null || !csrf_or_403()) {
+            return;
+        }
+        if (!in_array($order['status'], Order::DELETABLE_STATUSES, true)) {
+            flash('error', 'Erreur : seule une location en brouillon ou annulée peut être supprimée.');
+            Flight::redirect("/commandes/$id", 303);
+            return;
+        }
+        Order::softDelete((int) $id);
+        flash('success', 'Succès : la location n° ' . (int) $id . ' a été supprimée.');
+        Flight::redirect($_SESSION['commandes_list_url'] ?? self::LIST_PATH, 303);
     }
 
     // --- Méthodes privées ---

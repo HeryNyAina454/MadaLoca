@@ -259,3 +259,13 @@ function once_or_redirect(string $redirect): bool
     Flight::redirect($redirect, 303);
     return false;
 }
+
+/** Date et heure UTC de la base (CURRENT_TIMESTAMP) affichées à l'heure de Madagascar. */
+function local_time(?string $utc, string $format = 'Y-m-d H:i'): string
+{
+    if ($utc === null || $utc === '') {
+        return '';
+    }
+    $dt = new DateTime($utc, new DateTimeZone('UTC'));
+    return $dt->setTimezone(new DateTimeZone(date_default_timezone_get()))->format($format);
+}

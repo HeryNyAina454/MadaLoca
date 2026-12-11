@@ -63,3 +63,21 @@ Flight::group('/commandes', function ($router) {
     $router->post('/@id:[0-9]+/modifier',     [OrderController::class, 'update']);
     $router->post('/@id:[0-9]+/statut',       [OrderController::class, 'status']);
 }, [$connected]);
+
+// --- Suppression logique : gestionnaire et administrateur ---
+Flight::group('', function ($router) {
+    $router->get('/produits/@id:[0-9]+/supprimer',    [ProductController::class, 'confirmDelete']);
+    $router->post('/produits/@id:[0-9]+/supprimer',   [ProductController::class, 'destroy']);
+    $router->get('/categories/@id:[0-9]+/supprimer',  [CategoryController::class, 'confirmDelete']);
+    $router->post('/categories/@id:[0-9]+/supprimer', [CategoryController::class, 'destroy']);
+    $router->get('/commandes/@id:[0-9]+/supprimer',   [OrderController::class, 'confirmDelete']);
+    $router->post('/commandes/@id:[0-9]+/supprimer',  [OrderController::class, 'destroy']);
+}, [$managers]);
+
+// --- Suppression définitive : administrateur seulement ---
+$admins = new AuthMiddleware(['administrateur']);
+Flight::group('/admin/supprimes', function ($router) {
+    $router->get('',                                                    [AdminController::class, 'trash']);
+    $router->get('/@type:clients|produits|categories|commandes/@id:[0-9]+',  [AdminController::class, 'confirmPurge']);
+    $router->post('/@type:clients|produits|categories|commandes/@id:[0-9]+', [AdminController::class, 'purge']);
+}, [$admins]);

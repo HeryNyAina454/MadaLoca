@@ -170,4 +170,24 @@ class Product
         );
         $stmt->execute(array_merge(self::params($v), [$id]));
     }
+
+    // --- Suppression ---
+
+    /** Le produit figure-t-il sur une location en brouillon, réservée ou en cours ? */
+    public static function inActiveOrders(int $id): bool
+    {
+        $stmt = db()->prepare(
+            "SELECT COUNT(*) FROM order_lines l JOIN orders o ON o.id = l.order_id
+             WHERE l.product_id = ? AND o.deleted_at IS NULL AND o.status IN ('brouillon', 'reservee', 'en_cours')"
+        );
+        $stmt->execute([$id]);
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    /** Suppression logique : le produit disparaît des listes, les anciennes locations le gardent. */
+    public static function softDelete(int $id): void
+    {
+        db()->prepare('UPDATE products SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL')
+            ->execute([$id]);
+    }
 }

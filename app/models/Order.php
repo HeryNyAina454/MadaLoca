@@ -452,4 +452,15 @@ class Order
         $stmt->execute([$to, $id, $from]);
         return $stmt->rowCount() === 1;
     }
+
+    // --- Suppression ---
+
+    // Seules les locations sans valeur comptable peuvent être supprimées (brouillon ou annulée)
+    public const DELETABLE_STATUSES = ['brouillon', 'annulee'];
+
+    public static function softDelete(int $id): void
+    {
+        db()->prepare('UPDATE orders SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL')
+            ->execute([$id]);
+    }
 }
