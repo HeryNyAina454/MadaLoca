@@ -5,26 +5,19 @@ class CustomerController
 
     public function index(): void
     {
-        $qs = Flight::request()->query->getData();
-        $q = trim((string) ($qs['q'] ?? ''));
-        $sort = (string) ($qs['tri'] ?? 'nom');
-        if (!isset(Customer::SORTS[$sort])) {
-            $sort = 'nom';
-        }
-        $dir = (($qs['ordre'] ?? 'asc') === 'desc') ? 'desc' : 'asc';
-        $page = (int) ($qs['page'] ?? 1);
-
-        [$customers, $total, $page, $pages] = Customer::paginate($q, $sort, $dir, $page);
+        $params = list_params(Customer::SORTS, 'nom');
+        [$customers, $total, $page, $pages] = Customer::paginate($params['q'], $params['tri'], $params['ordre'], $params['page']);
 
         // On mémorise la liste (recherche, tri, page) pour y revenir depuis la fiche
         $_SESSION['clients_list_url'] = $_SERVER['REQUEST_URI'] ?? self::LIST_PATH;
 
+        unset($params['page']);
         page('customers/index', [
             'customers' => $customers,
             'total'     => $total,
             'page'      => $page,
             'pages'     => $pages,
-            'params'    => ['q' => $q, 'tri' => $sort, 'ordre' => $dir],
+            'params'    => $params,
         ], 200, 'Clients');
     }
 
@@ -50,7 +43,7 @@ class CustomerController
 
     public function store(): void
     {
-        if (!$this->checkCsrf()) {
+        if (!$this->checkCsrf() || !once_or_redirect('/clients')) {
             return;
         }
         [$values, $errors] = Customer::validate(Flight::request()->data->getData());
@@ -132,7 +125,7 @@ class CustomerController
             return;
         }
         if (Customer::hasActiveOrders((int) $id)) {
-            flash('error', 'Erreur : ce client a des locations réservées ou en cours. Terminez-les ou annulez-les avant de le supprimer.');
+            flash('error', 'Erreur : ce client a des locations en brouillon, réservées ou en cours. Terminez-les ou annulez-les avant de le supprimer.');
             Flight::redirect("/clients/$id", 303);
             return;
         }

@@ -30,3 +30,36 @@ Flight::group('/clients', function ($router) {
     $router->get('/@id:[0-9]+/supprimer',     [CustomerController::class, 'confirmDelete']);
     $router->post('/@id:[0-9]+/supprimer',    [CustomerController::class, 'destroy']);
 }, [$managers]);
+
+// --- Produits et catégories : lecture pour tous les connectés ---
+Flight::group('/produits', function ($router) {
+    $router->get('',                          [ProductController::class, 'index']);
+    $router->get('/@id:[0-9]+',               [ProductController::class, 'show']);
+}, [$connected]);
+Flight::route('GET /categories', [CategoryController::class, 'index'])->addMiddleware($connected);
+
+// --- Produits et catégories : écriture pour le gestionnaire et l'administrateur ---
+Flight::group('/produits', function ($router) {
+    $router->get('/nouveau',                  [ProductController::class, 'create']);
+    $router->post('',                         [ProductController::class, 'store']);
+    $router->get('/@id:[0-9]+/modifier',      [ProductController::class, 'edit']);
+    $router->post('/@id:[0-9]+/modifier',     [ProductController::class, 'update']);
+}, [$managers]);
+Flight::group('/categories', function ($router) {
+    $router->get('/nouvelle',                 [CategoryController::class, 'create']);
+    $router->post('',                         [CategoryController::class, 'store']);
+    $router->get('/@id:[0-9]+/modifier',      [CategoryController::class, 'edit']);
+    $router->post('/@id:[0-9]+/modifier',     [CategoryController::class, 'update']);
+}, [$managers]);
+
+// --- Locations (commandes) : tous les connectés ---
+// Les droits fins (sa propre location, annulation par le gestionnaire) sont vérifiés dans OrderController.
+Flight::group('/commandes', function ($router) {
+    $router->get('',                          [OrderController::class, 'index']);
+    $router->get('/nouvelle',                 [OrderController::class, 'create']);
+    $router->post('',                         [OrderController::class, 'store']);
+    $router->get('/@id:[0-9]+',               [OrderController::class, 'show']);
+    $router->get('/@id:[0-9]+/modifier',      [OrderController::class, 'edit']);
+    $router->post('/@id:[0-9]+/modifier',     [OrderController::class, 'update']);
+    $router->post('/@id:[0-9]+/statut',       [OrderController::class, 'status']);
+}, [$connected]);
