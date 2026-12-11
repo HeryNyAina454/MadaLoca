@@ -29,12 +29,6 @@ Après une erreur, la page est réaffichée avec le code HTTP 422, les valeurs s
 | | | Prix par jour | entier de 0 à 10 000 000 Ar |
 | | | Stock | entier de 0 à 999 ; 0 ou 1 pour un véhicule |
 | | | État | « disponible » ou « en maintenance » |
-| Profil | `User::validateProfile` | Nom | 2 à 100 caractères |
-| | | E-mail | format valide, pas déjà utilisé ; mot de passe actuel exigé s'il change |
-| | | Rôle | jamais lu : `User::updateProfile` ne met à jour que le nom et l'e-mail |
-| Mot de passe | `User::validatePasswordChange` | Ancien | obligatoire et correct |
-| | | Nouveau | 15 caractères minimum, 72 octets maximum, différent de l'ancien |
-| | | Confirmation | identique au nouveau |
 | Location | `Order::validate` | Client | doit exister et ne pas être supprimé |
 | | | Premier jour | date valide ; pas dans le passé à la création |
 | | | Dernier jour | date valide, après ou égale au premier jour, 90 jours au plus |

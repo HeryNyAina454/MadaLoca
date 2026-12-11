@@ -119,8 +119,6 @@ class ProductController
             return;
         }
         page('confirm-delete', [
-            'crumbs'      => crumbs(['Produits', remembered_list('produits_list_url', self::LIST_PATH)],
-                                    [$product['name'], "/produits/$id"], ['Supprimer', null]),
             'heading'     => 'Supprimer ce produit ?',
             'what'        => $product['name'] . ($product['plate'] ? ' (' . $product['plate'] . ')' : ''),
             'consequence' => 'Le produit disparaîtra des listes et ne pourra plus être loué. Les anciennes locations le garderont dans leur historique.',

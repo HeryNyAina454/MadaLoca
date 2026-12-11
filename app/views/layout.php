@@ -23,14 +23,14 @@ $nav = function (string $href, string $label) use ($path): string {
         <?= $nav('/', 'Accueil') ?>
         <?php if ($user): ?>
             <?php if (in_array($user['role'], ['gestionnaire', 'administrateur'], true)): ?>
-                <?= $nav('/tableau-de-bord', 'Tableau de bord') ?>
+                <a href="/tableau-de-bord">Tableau de bord</a>
             <?php endif; ?>
-            <?= $nav('/commandes', 'Locations') ?>
-            <?= $nav('/clients', 'Clients') ?>
-            <?= $nav('/produits', 'Produits') ?>
-            <?= $nav('/categories', 'Catégories') ?>
+            <a href="/commandes">Locations</a>
+            <a href="/clients">Clients</a>
+            <a href="/produits">Produits</a>
+            <a href="/categories">Catégories</a>
             <?php if ($user['role'] === 'administrateur'): ?>
-                <?= $nav('/admin/supprimes', 'Éléments supprimés') ?>
+                <a href="/admin/supprimes">Éléments supprimés</a>
             <?php endif; ?>
         <?php else: ?>
             <?= $nav('/connexion', 'Connexion') ?>

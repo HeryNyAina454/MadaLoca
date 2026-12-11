@@ -269,19 +269,3 @@ function local_time(?string $utc, string $format = 'Y-m-d H:i'): string
     $dt = new DateTime($utc, new DateTimeZone('UTC'));
     return $dt->setTimezone(new DateTimeZone(date_default_timezone_get()))->format($format);
 }
-
-/**
- * Fil d'Ariane : liste de [libellé, adresse]. Le dernier élément (page actuelle) n'a pas d'adresse.
- * Les adresses de liste gardent la recherche, les filtres et la page (mémorisés en session).
- */
-function crumbs(array ...$items): array
-{
-    return array_merge([['Accueil', '/']], $items);
-}
-
-/** Adresse de la liste mémorisée (avec ses paramètres), ou l'adresse de base. */
-function remembered_list(string $key, string $default): string
-{
-    $url = $_SESSION[$key] ?? $default;
-    return (is_string($url) && str_starts_with($url, $default)) ? $url : $default;
-}

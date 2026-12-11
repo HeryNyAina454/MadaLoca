@@ -75,7 +75,6 @@ class ProfileController
     private function render(array $values, array $profileErrors, array $passwordErrors, int $status = 200): void
     {
         page('profile/index', [
-            'crumbs'         => crumbs(['Mon profil', null]),
             'user'           => Auth::user(),
             'values'         => $values,
             'errors'         => $profileErrors,

@@ -4,7 +4,7 @@ class AdminController
 {
     public function trash(): void
     {
-        page('admin/trash', ['items' => Trash::all(), 'crumbs' => crumbs(['Éléments supprimés', null])], 200, 'Éléments supprimés');
+        page('admin/trash', ['items' => Trash::all()], 200, 'Éléments supprimés');
     }
 
     public function confirmPurge(string $type, string $id): void
@@ -15,7 +15,6 @@ class AdminController
         }
         $label = Trash::TYPES[$type][1];
         page('confirm-delete', [
-            'crumbs'      => crumbs(['Éléments supprimés', '/admin/supprimes'], ['Suppression définitive', null]),
             'heading'     => 'Supprimer définitivement ?',
             'what'        => $label . ' : ' . $item['label'],
             'consequence' => $type === 'commandes'
