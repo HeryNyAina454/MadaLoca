@@ -11,7 +11,12 @@
     </div>
     <div class="filter">
         <label for="statut">Statut</label>
-        <select id="statut" name="statut"><?= select_options(Order::STATUSES, $params['statut'], 'Tous') ?></select>
+        <select id="statut" name="statut">
+            <?= select_options(Order::STATUSES, $params['statut'], 'Tous') ?>
+            <optgroup label="Groupes">
+                <?= select_options(array_map(fn ($g) => $g['label'], Order::STATUS_GROUPS), $params['statut']) ?>
+            </optgroup>
+        </select>
     </div>
     <div class="filter">
         <label for="du">Début à partir du</label>

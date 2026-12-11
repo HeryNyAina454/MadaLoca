@@ -82,6 +82,7 @@ class CategoryController
         }
         $n = Category::activeProductCount((int) $id);
         page('confirm-delete', [
+            'crumbs'      => crumbs(['Catégories', '/categories'], [$category['name'], null], ['Supprimer', null]),
             'heading'     => 'Supprimer cette catégorie ?',
             'what'        => $category['name'],
             'consequence' => 'La catégorie disparaîtra des listes et des formulaires.',
@@ -119,6 +120,7 @@ class CategoryController
     private function form(array $values, array $errors, string $action, string $title, string $submit, int $status = 200): void
     {
         page('categories/form', [
+            'crumbs' => crumbs(['Catégories', '/categories'], [$title, null]),
             'values' => $values, 'errors' => $errors, 'action' => $action,
             'heading' => $title, 'submit' => $submit,
         ], $status, $title);

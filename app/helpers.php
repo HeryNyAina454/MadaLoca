@@ -52,7 +52,7 @@ function page(string $view, array $data = [], int $status = 200, string $title =
 {
     Flight::response()->status($status);
     Flight::render($view, $data, 'content');
-    Flight::render('layout', ['title' => $title, 'flashes' => pull_flash()]);
+    Flight::render('layout', ['title' => $title, 'flashes' => pull_flash(), 'crumbs' => $data['crumbs'] ?? []]);
 }
 
 /** Montant en Ariary, par exemple « 1 020 000 Ar ». */
@@ -88,10 +88,10 @@ function post_data(): array
     return Flight::request()->data->getData();
 }
 
-/** Données de l'adresse (GET), sous forme de tableau. */
+/** Données de l'adresse (GET), sous forme de tableau. Une valeur non textuelle (ex. q[]=x) est ignorée. */
 function query_data(): array
 {
-    return Flight::request()->query->getData();
+    return array_filter(Flight::request()->query->getData(), 'is_string');
 }
 
 /** Attributs d'accessibilité d'un champ en erreur (à placer dans la balise du champ). */
@@ -268,4 +268,20 @@ function local_time(?string $utc, string $format = 'Y-m-d H:i'): string
     }
     $dt = new DateTime($utc, new DateTimeZone('UTC'));
     return $dt->setTimezone(new DateTimeZone(date_default_timezone_get()))->format($format);
+}
+
+/**
+ * Fil d'Ariane : liste de [libellé, adresse]. Le dernier élément (page actuelle) n'a pas d'adresse.
+ * Les adresses de liste gardent la recherche, les filtres et la page (mémorisés en session).
+ */
+function crumbs(array ...$items): array
+{
+    return array_merge([['Accueil', '/']], $items);
+}
+
+/** Adresse de la liste mémorisée (avec ses paramètres), ou l'adresse de base. */
+function remembered_list(string $key, string $default): string
+{
+    $url = $_SESSION[$key] ?? $default;
+    return (is_string($url) && str_starts_with($url, $default)) ? $url : $default;
 }

@@ -1,4 +1,12 @@
-<?php $user = Auth::user(); ?>
+<?php
+$user = Auth::user();
+// Lien du menu actif : la page courante est signalée par aria-current (lecteurs d'écran) et par un soulignement
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$nav = function (string $href, string $label) use ($path): string {
+    $active = $href === '/' ? $path === '/' : str_starts_with($path, $href);
+    return '<a href="' . e($href) . '"' . ($active ? ' aria-current="page"' : '') . '>' . e($label) . '</a>';
+};
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -12,29 +20,45 @@
 <header class="topbar">
     <a class="brand" href="/">MadaLoca</a>
     <nav aria-label="Menu principal">
-        <a href="/">Accueil</a>
+        <?= $nav('/', 'Accueil') ?>
         <?php if ($user): ?>
-            <a href="/commandes">Locations</a>
-            <a href="/clients">Clients</a>
-            <a href="/produits">Produits</a>
-            <a href="/categories">Catégories</a>
+            <?php if (in_array($user['role'], ['gestionnaire', 'administrateur'], true)): ?>
+                <?= $nav('/tableau-de-bord', 'Tableau de bord') ?>
+            <?php endif; ?>
+            <?= $nav('/commandes', 'Locations') ?>
+            <?= $nav('/clients', 'Clients') ?>
+            <?= $nav('/produits', 'Produits') ?>
+            <?= $nav('/categories', 'Catégories') ?>
             <?php if ($user['role'] === 'administrateur'): ?>
-                <a href="/admin/supprimes">Éléments supprimés</a>
+                <?= $nav('/admin/supprimes', 'Éléments supprimés') ?>
             <?php endif; ?>
         <?php else: ?>
-            <a href="/connexion">Connexion</a>
-            <a href="/inscription">Inscription</a>
+            <?= $nav('/connexion', 'Connexion') ?>
+            <?= $nav('/inscription', 'Inscription') ?>
         <?php endif; ?>
     </nav>
     <?php if ($user): ?>
         <form class="logout" method="post" action="/deconnexion">
             <?= csrf_field() ?>
-            <span><?= e($user['name']) ?> (<?= e($user['role']) ?>)</span>
+            <a href="/profil"><?= e($user['name']) ?> (<?= e($user['role']) ?>)</a>
             <button type="submit">Déconnexion</button>
         </form>
     <?php endif; ?>
 </header>
 <main id="contenu">
+    <?php if ($crumbs): ?>
+        <nav class="crumbs" aria-label="Fil d'Ariane">
+            <ol>
+            <?php foreach ($crumbs as $i => [$label, $href]): ?>
+                <?php if ($href !== null && $i < count($crumbs) - 1): ?>
+                    <li><a href="<?= e($href) ?>"><?= e($label) ?></a></li>
+                <?php else: ?>
+                    <li aria-current="page"><?= e($label) ?></li>
+                <?php endif; ?>
+            <?php endforeach; ?>
+            </ol>
+        </nav>
+    <?php endif; ?>
     <?php foreach ($flashes as $f): ?>
         <div class="flash flash-<?= e($f['type']) ?>" role="<?= $f['type'] === 'error' ? 'alert' : 'status' ?>">
             <?= e($f['message']) ?>

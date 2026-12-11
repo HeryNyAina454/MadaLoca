@@ -15,6 +15,14 @@ class Order
         'annulee'   => 'Annulée',     // cancelled
     ];
 
+    // Groupes de statuts utilisés à la fois par le filtre de la liste et par le tableau de bord
+    public const STATUS_GROUPS = [
+        'ca'      => ['label' => 'Comptées dans le chiffre d\'affaires (réservée, en cours, rendue)',
+                      'statuses' => ['reservee', 'en_cours', 'rendue']],
+        'attente' => ['label' => 'En attente (brouillon, réservée)',
+                      'statuses' => ['brouillon', 'reservee']],
+    ];
+
     // Changements de statut autorisés : statut actuel => [nouveau statut => libellé du bouton]
     public const TRANSITIONS = [
         'brouillon' => ['reservee' => 'Valider la réservation', 'annulee' => 'Annuler la location'],
@@ -84,7 +92,7 @@ class Order
     /**
      * Clause WHERE et paramètres pour les filtres d'une liste de locations.
      * Utilisée par la liste ET par le tableau de bord : les totaux sont donc calculés de la même façon.
-     * $f : q (texte), statut, du, au (dates de début de location), user_id (« mes locations »).
+     * $f : q (texte), statut (un statut ou un groupe de STATUS_GROUPS), du, au (dates de début), user_id.
      */
     public static function filterWhere(array $f): array
     {
@@ -95,6 +103,10 @@ class Order
                          OR c.phone LIKE :q ESCAPE '\\' OR CAST(o.id AS TEXT) = :qid)";
             $params[':q'] = like_pattern($f['q']);
             $params[':qid'] = ltrim($f['q'], '#');
+        }
+        if (isset(self::STATUS_GROUPS[$f['statut'] ?? ''])) {
+            $f['statuts'] = self::STATUS_GROUPS[$f['statut']]['statuses'];
+            $f['statut'] = '';
         }
         if (($f['statut'] ?? '') !== '') {
             $where[] = 'o.status = :statut';
