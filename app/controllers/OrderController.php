@@ -218,7 +218,11 @@ class OrderController
         }
         $values['rows'] = $rows;
 
+        $list = ['Locations', remembered_list('commandes_list_url', self::LIST_PATH)];
         page('orders/form', [
+            'crumbs'    => isset($values['id'])
+                ? crumbs($list, ['Location n° ' . (int) $values['id'], '/commandes/' . $values['id']], ['Modifier', null])
+                : crumbs($list, ['Nouvelle location', null]),
             'values'    => $values,
             'errors'    => $errors,
             'action'    => $action,

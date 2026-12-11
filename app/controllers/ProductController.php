@@ -37,7 +37,7 @@ class ProductController
         }
         page('products/show', [
             'product' => $product,
-            'back'    => $_SESSION['produits_list_url'] ?? self::LIST_PATH,
+            'crumbs'  => crumbs(['Produits', remembered_list('produits_list_url', self::LIST_PATH)], [$product['name'], null]),
             'canEdit' => self::canEdit(),
         ], 200, $product['name']);
     }
@@ -165,7 +165,11 @@ class ProductController
 
     private function form(array $values, array $errors, string $action, string $title, string $submit, int $status = 200): void
     {
+        $list = ['Produits', remembered_list('produits_list_url', self::LIST_PATH)];
         page('products/form', [
+            'crumbs'     => isset($values['id'])
+                ? crumbs($list, [($values['name'] ?? '') ?: 'Produit', '/produits/' . $values['id']], ['Modifier', null])
+                : crumbs($list, ['Nouveau produit', null]),
             'values'     => $values,
             'errors'     => $errors,
             'action'     => $action,

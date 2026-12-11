@@ -119,6 +119,7 @@ class CategoryController
     private function form(array $values, array $errors, string $action, string $title, string $submit, int $status = 200): void
     {
         page('categories/form', [
+            'crumbs' => crumbs(['Catégories', '/categories'], [$title, null]),
             'values' => $values, 'errors' => $errors, 'action' => $action,
             'heading' => $title, 'submit' => $submit,
         ], $status, $title);
