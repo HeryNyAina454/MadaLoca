@@ -15,6 +15,14 @@ class Order
         'annulee'   => 'Annulée',     // cancelled
     ];
 
+    // Groupes de statuts utilisés à la fois par le filtre de la liste et par le tableau de bord
+    public const STATUS_GROUPS = [
+        'ca'      => ['label' => 'Comptées dans le chiffre d\'affaires (réservée, en cours, rendue)',
+                      'statuses' => ['reservee', 'en_cours', 'rendue']],
+        'attente' => ['label' => 'En attente (brouillon, réservée)',
+                      'statuses' => ['brouillon', 'reservee']],
+    ];
+
     // Changements de statut autorisés : statut actuel => [nouveau statut => libellé du bouton]
     public const TRANSITIONS = [
         'brouillon' => ['reservee' => 'Valider la réservation', 'annulee' => 'Annuler la location'],
@@ -70,26 +78,96 @@ class Order
 
     // --- Lecture ---
 
-    public static function paginate(int $page): array
+    // Colonnes de tri autorisées : le nom reçu dans l'adresse est traduit, jamais copié dans le SQL
+    public const SORTS = [
+        'numero'   => 'o.id',
+        'client'   => 'c.last_name',
+        'debut'    => 'o.start_date',
+        'fin'      => 'o.end_date',
+        'statut'   => 'o.status',
+        'total'    => 'o.total',
+        'creation' => 'o.created_at',
+    ];
+
+    /**
+     * Clause WHERE et paramètres pour les filtres d'une liste de locations.
+     * Utilisée par la liste ET par le tableau de bord : les totaux sont donc calculés de la même façon.
+     * $f : q (texte), statut (un statut ou un groupe de STATUS_GROUPS), du, au (dates de début), user_id.
+     */
+    public static function filterWhere(array $f): array
     {
-        $total = (int) db()->query('SELECT COUNT(*) FROM orders WHERE deleted_at IS NULL')->fetchColumn();
+        $where = ['o.deleted_at IS NULL'];
+        $params = [];
+        if (($f['q'] ?? '') !== '') {
+            $where[] = "(c.last_name LIKE :q ESCAPE '\\' OR c.first_name LIKE :q ESCAPE '\\'
+                         OR c.phone LIKE :q ESCAPE '\\' OR CAST(o.id AS TEXT) = :qid)";
+            $params[':q'] = like_pattern($f['q']);
+            $params[':qid'] = ltrim($f['q'], '#');
+        }
+        if (isset(self::STATUS_GROUPS[$f['statut'] ?? ''])) {
+            $f['statuts'] = self::STATUS_GROUPS[$f['statut']]['statuses'];
+            $f['statut'] = '';
+        }
+        if (($f['statut'] ?? '') !== '') {
+            $where[] = 'o.status = :statut';
+            $params[':statut'] = $f['statut'];
+        } elseif (!empty($f['statuts'])) {
+            $marks = [];
+            foreach (array_values($f['statuts']) as $i => $st) {
+                $marks[] = ":st$i";
+                $params[":st$i"] = $st;
+            }
+            $where[] = 'o.status IN (' . implode(',', $marks) . ')';
+        }
+        if (($f['du'] ?? '') !== '') {
+            $where[] = 'o.start_date >= :du';
+            $params[':du'] = $f['du'];
+        }
+        if (($f['au'] ?? '') !== '') {
+            $where[] = 'o.start_date <= :au';
+            $params[':au'] = $f['au'];
+        }
+        if (!empty($f['user_id'])) {
+            $where[] = 'o.user_id = :uid';
+            $params[':uid'] = (int) $f['user_id'];
+        }
+        return [implode(' AND ', $where), $params];
+    }
+
+    /**
+     * Liste filtrée, triée et paginée côté serveur (seule la page demandée est chargée).
+     * Retourne [lignes, nombre total, page réelle, nombre de pages, somme des totaux filtrés].
+     */
+    public static function search(array $f, string $sortKey, string $dir, int $page): array
+    {
+        [$where, $params] = self::filterWhere($f);
+        $from = 'FROM orders o JOIN customers c ON c.id = o.customer_id JOIN users u ON u.id = o.user_id';
+
+        $count = db()->prepare("SELECT COUNT(*), COALESCE(SUM(o.total), 0) $from WHERE $where");
+        $count->execute($params);
+        [$total, $sum] = $count->fetch(PDO::FETCH_NUM);
+        $total = (int) $total;
+
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min(max(1, $page), $pages);
 
+        $column = self::SORTS[$sortKey] ?? self::SORTS['debut'];
+        $direction = $dir === 'asc' ? 'ASC' : 'DESC';
+
         $stmt = db()->prepare(
             "SELECT o.*, c.first_name, c.last_name, u.name AS user_name
-             FROM orders o
-             JOIN customers c ON c.id = o.customer_id
-             JOIN users u     ON u.id = o.user_id
-             WHERE o.deleted_at IS NULL
-             ORDER BY o.start_date DESC, o.id DESC
+             $from WHERE $where
+             ORDER BY $column $direction, o.id $direction
              LIMIT :limit OFFSET :offset"
         );
+        foreach ($params as $name => $value) {
+            $stmt->bindValue($name, $value);
+        }
         $stmt->bindValue(':limit', self::PER_PAGE, PDO::PARAM_INT);
         $stmt->bindValue(':offset', ($page - 1) * self::PER_PAGE, PDO::PARAM_INT);
         $stmt->execute();
 
-        return [$stmt->fetchAll(), $total, $page, $pages];
+        return [$stmt->fetchAll(), $total, $page, $pages, (int) $sum];
     }
 
     /** Une location avec son client et l'employé qui l'a saisie (une seule requête). */
@@ -385,5 +463,16 @@ class Order
         );
         $stmt->execute([$to, $id, $from]);
         return $stmt->rowCount() === 1;
+    }
+
+    // --- Suppression ---
+
+    // Seules les locations sans valeur comptable peuvent être supprimées (brouillon ou annulée)
+    public const DELETABLE_STATUSES = ['brouillon', 'annulee'];
+
+    public static function softDelete(int $id): void
+    {
+        db()->prepare('UPDATE orders SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL')
+            ->execute([$id]);
     }
 }

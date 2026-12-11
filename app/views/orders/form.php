@@ -3,9 +3,10 @@
 
 <form method="post" action="<?= e($action) ?>" novalidate data-loading="Enregistrement…">
     <?= csrf_field() ?>
+    <?= isset($values['id']) ? '' : once_field() ?>
     <div class="field">
         <label for="customer_id">Client <span aria-hidden="true">*</span></label>
-        <select id="customer_id" name="customer_id" required <?= invalid_attr($errors, 'customer_id') ?>>
+        <select id="customer_id" name="customer_id" required data-msg="Choisissez un client dans la liste." <?= invalid_attr($errors, 'customer_id') ?>>
             <?= select_options($customers, $values['customer_id'] ?? '', 'Choisir un client') ?>
         </select>
         <?= field_error($errors, 'customer_id') ?>
@@ -15,12 +16,13 @@
         <div class="field">
             <label for="start_date">Premier jour <span aria-hidden="true">*</span></label>
             <input id="start_date" name="start_date" type="date" value="<?= e($values['start_date'] ?? '') ?>" required
+                   <?= isset($values['id']) ? '' : 'min="' . date('Y-m-d') . '"' ?> data-msg="Indiquez une date de début valide, à partir d'aujourd'hui."
                    <?= invalid_attr($errors, 'start_date') ?>>
             <?= field_error($errors, 'start_date') ?>
         </div>
         <div class="field">
             <label for="end_date">Dernier jour (inclus) <span aria-hidden="true">*</span></label>
-            <input id="end_date" name="end_date" type="date" value="<?= e($values['end_date'] ?? '') ?>" required
+            <input id="end_date" name="end_date" type="date" value="<?= e($values['end_date'] ?? '') ?>" required data-msg="Indiquez une date de fin valide."
                    <?= invalid_attr($errors, 'end_date') ?>>
             <?= field_error($errors, 'end_date') ?>
         </div>
@@ -41,7 +43,7 @@
                 <div class="field qty">
                     <label for="line_qty_<?= $i ?>">Quantité</label>
                     <input id="line_qty_<?= $i ?>" name="line_qty[]" type="number" inputmode="numeric" min="1" max="<?= Order::MAX_QTY ?>" step="1"
-                           value="<?= e($row['quantity']) ?>">
+                           value="<?= e($row['quantity']) ?>" data-msg="La quantité est un nombre entier entre 1 et <?= Order::MAX_QTY ?>.">
                 </div>
                 <?= field_error($errors, "line_$i") ?>
             </div>
@@ -59,6 +61,12 @@
 </form>
 
 <script>
+// La date de fin ne peut pas précéder la date de début (même règle que le serveur)
+(function () {
+    var start = document.getElementById('start_date'), end = document.getElementById('end_date');
+    function sync() { end.min = start.value; }
+    start.addEventListener('change', sync); sync();
+})();
 // « Ajouter une ligne » : copie la dernière ligne vide (sans JavaScript, deux lignes vides restent disponibles)
 document.getElementById('add-line').addEventListener('click', function () {
     var box = document.getElementById('lines');

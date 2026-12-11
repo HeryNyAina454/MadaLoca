@@ -33,9 +33,10 @@ erDiagram
     }
     CATEGORIES {
         integer id PK
-        text name UK
+        text name "unique parmi les non supprimées"
         text description
         text created_at
+        text deleted_at "suppression logique"
     }
     PRODUCTS {
         integer id PK

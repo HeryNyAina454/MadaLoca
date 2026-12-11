@@ -6,18 +6,26 @@ class ProductController
 
     public function index(): void
     {
-        $page = (int) (query_data()['page'] ?? 1);
-        [$products, $total, $page, $pages] = Product::paginate($page);
+        $categories = Category::options();
+        $params = list_params(Product::SORTS, 'nom');
+        $params['categorie'] = filter_param('categorie', array_keys($categories));
+        $params['type'] = filter_param('type', array_keys(Product::KINDS));
+        $params['etat'] = filter_param('etat', array_keys(Product::STATUSES));
+
+        [$products, $total, $page, $pages] = Product::search($params, $params['tri'], $params['ordre'], $params['page']);
 
         $_SESSION['produits_list_url'] = $_SERVER['REQUEST_URI'] ?? self::LIST_PATH;
 
+        unset($params['page']);
         page('products/index', [
-            'products' => $products,
-            'total'    => $total,
-            'page'     => $page,
-            'pages'    => $pages,
-            'params'   => [],
-            'canEdit'  => self::canEdit(),
+            'products'   => $products,
+            'total'      => $total,
+            'page'       => $page,
+            'pages'      => $pages,
+            'params'     => $params,
+            'categories' => $categories,
+            'filtered'   => $params['q'] !== '' || $params['categorie'] !== '' || $params['type'] !== '' || $params['etat'] !== '',
+            'canEdit'    => self::canEdit(),
         ], 200, 'Produits');
     }
 
@@ -44,7 +52,7 @@ class ProductController
 
     public function store(): void
     {
-        if (!csrf_or_403()) {
+        if (!csrf_or_403() || !once_or_redirect('/produits')) {
             return;
         }
         [$values, $errors] = Product::validate(post_data());
@@ -101,6 +109,42 @@ class ProductController
         }
         $values['id'] = (int) $id;
         $this->form($values, $errors, "/produits/$id/modifier", 'Modifier le produit', 'Enregistrer', 422);
+    }
+
+    /** Confirmation avant la suppression logique. */
+    public function confirmDelete(string $id): void
+    {
+        $product = $this->findOr404((int) $id);
+        if ($product === null) {
+            return;
+        }
+        page('confirm-delete', [
+            'heading'     => 'Supprimer ce produit ?',
+            'what'        => $product['name'] . ($product['plate'] ? ' (' . $product['plate'] . ')' : ''),
+            'consequence' => 'Le produit disparaîtra des listes et ne pourra plus être loué. Les anciennes locations le garderont dans leur historique.',
+            'blocked'     => Product::inActiveOrders((int) $id)
+                ? 'ce produit figure sur une location en brouillon, réservée ou en cours. Terminez-la ou retirez-le de la location d\'abord.'
+                : null,
+            'action'      => "/produits/$id/supprimer",
+            'button'      => 'Oui, supprimer ce produit',
+            'cancel'      => "/produits/$id",
+        ], 200, 'Supprimer le produit');
+    }
+
+    public function destroy(string $id): void
+    {
+        $product = $this->findOr404((int) $id);
+        if ($product === null || !csrf_or_403()) {
+            return;
+        }
+        if (Product::inActiveOrders((int) $id)) {
+            flash('error', 'Erreur : ce produit figure sur une location en cours ou à venir. Il ne peut pas être supprimé.');
+            Flight::redirect("/produits/$id", 303);
+            return;
+        }
+        Product::softDelete((int) $id);
+        flash('success', 'Succès : le produit a été supprimé (les anciennes locations le gardent dans leur historique).');
+        Flight::redirect($_SESSION['produits_list_url'] ?? self::LIST_PATH, 303);
     }
 
     // --- Méthodes privées ---

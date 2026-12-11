@@ -17,7 +17,7 @@ class CategoryController
 
     public function store(): void
     {
-        if (!csrf_or_403()) {
+        if (!csrf_or_403() || !once_or_redirect('/categories')) {
             return;
         }
         [$values, $errors] = Category::validate(post_data());
@@ -72,6 +72,39 @@ class CategoryController
         }
         $values['id'] = (int) $id;
         $this->form($values, $errors, "/categories/$id/modifier", 'Modifier la catégorie', 'Enregistrer', 422);
+    }
+
+    public function confirmDelete(string $id): void
+    {
+        $category = $this->findOr404((int) $id);
+        if ($category === null) {
+            return;
+        }
+        $n = Category::activeProductCount((int) $id);
+        page('confirm-delete', [
+            'heading'     => 'Supprimer cette catégorie ?',
+            'what'        => $category['name'],
+            'consequence' => 'La catégorie disparaîtra des listes et des formulaires.',
+            'blocked'     => $n > 0 ? "$n produit(s) sont encore rangés dans cette catégorie. Changez leur catégorie ou supprimez-les d'abord." : null,
+            'action'      => "/categories/$id/supprimer",
+            'button'      => 'Oui, supprimer cette catégorie',
+            'cancel'      => '/categories',
+        ], 200, 'Supprimer la catégorie');
+    }
+
+    public function destroy(string $id): void
+    {
+        $category = $this->findOr404((int) $id);
+        if ($category === null || !csrf_or_403()) {
+            return;
+        }
+        if (Category::activeProductCount((int) $id) > 0) {
+            flash('error', 'Erreur : des produits sont encore rangés dans cette catégorie. Elle ne peut pas être supprimée.');
+        } else {
+            Category::softDelete((int) $id);
+            flash('success', 'Succès : la catégorie a été supprimée.');
+        }
+        Flight::redirect('/categories', 303);
     }
 
     private function findOr404(int $id): ?array

@@ -42,13 +42,17 @@ CREATE TABLE customers (
 CREATE UNIQUE INDEX ux_customers_license
     ON customers (license_number) WHERE deleted_at IS NULL;
 
--- Catégories de véhicules et d'options
+-- Catégories de véhicules et d'options (suppression logique : deleted_at)
 CREATE TABLE categories (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    name        TEXT NOT NULL UNIQUE CHECK (length(name) BETWEEN 2 AND 60),
+    name        TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 60),
     description TEXT CHECK (description IS NULL OR length(description) <= 255),
-    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at  TEXT
 );
+-- Nom unique parmi les catégories non supprimées (on peut recréer un nom supprimé)
+CREATE UNIQUE INDEX ux_categories_name
+    ON categories (lower(name)) WHERE deleted_at IS NULL;
 
 -- Véhicules et options (chauffeur, siège bébé...), suppression logique
 CREATE TABLE products (
@@ -95,6 +99,9 @@ CREATE INDEX ix_orders_customer ON orders (customer_id);
 CREATE INDEX ix_orders_user     ON orders (user_id);
 CREATE INDEX ix_orders_status   ON orders (status);
 CREATE INDEX ix_orders_dates    ON orders (start_date, end_date);
+
+-- Suppression : voir docs/suppression.md (logique pour le gestionnaire, définitive pour l'administrateur).
+-- ON DELETE RESTRICT partout : la base refuse d'effacer une ligne encore utilisée ailleurs.
 
 -- Lignes d'une location : un véhicule ou une option.
 -- unit_price = prix par jour COPIÉ au moment de l'ajout : un changement de tarif ne modifie pas les anciennes locations.
