@@ -53,7 +53,7 @@
         <?= (int) $total ?> location<?= $total > 1 ? 's' : '' ?> — montant total : <strong><?= e(ariary($sum)) ?></strong> — page <?= (int) $page ?> sur <?= (int) $pages ?>
     </p>
     <div class="table-wrap">
-    <table>
+    <table class="stack">
         <thead>
             <tr>
                 <?= sort_header($base, $params, 'numero', 'N°') ?>
@@ -69,14 +69,14 @@
         <tbody>
         <?php foreach ($orders as $o): ?>
             <tr>
-                <td><?= (int) $o['id'] ?></td>
-                <td><?= e($o['last_name'] . ' ' . $o['first_name']) ?></td>
-                <td><?= e($o['start_date']) ?></td>
-                <td><?= e($o['end_date']) ?></td>
-                <td><?php $status = $o['status']; include __DIR__ . '/_status.php'; ?></td>
-                <td class="num"><?= e(ariary($o['total'])) ?></td>
-                <td><?= e($o['user_name']) ?></td>
-                <td><a href="/commandes/<?= (int) $o['id'] ?>">Voir le détail</a></td>
+                <td data-label="N°"><?= (int) $o['id'] ?></td>
+                <td data-label="Client"><?= e($o['last_name'] . ' ' . $o['first_name']) ?></td>
+                <td data-label="Du"><?= e($o['start_date']) ?></td>
+                <td data-label="Au"><?= e($o['end_date']) ?></td>
+                <td data-label="Statut"><?php $status = $o['status']; include __DIR__ . '/_status.php'; ?></td>
+                <td class="num" data-label="Total"><?= e(ariary($o['total'])) ?></td>
+                <td data-label="Saisie par"><?= e($o['user_name']) ?></td>
+                <td class="row-link"><a href="/commandes/<?= (int) $o['id'] ?>">Voir le détail</a></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="MadaLoca">
+  <!-- Logo MadaLoca : un « M » qui forme une route, souligné par la couleur d'accent -->
+  <rect width="64" height="64" rx="14" fill="#1d4ed8"/>
+  <path d="M14 44V20l18 15 18-15v24" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="12" y="50" width="40" height="5" rx="2.5" fill="#f59e0b"/>
+</svg>

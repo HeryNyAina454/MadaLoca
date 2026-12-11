@@ -82,6 +82,7 @@ class CategoryController
         }
         $n = Category::activeProductCount((int) $id);
         page('confirm-delete', [
+            'crumbs'      => crumbs(['Catégories', '/categories'], [$category['name'], null], ['Supprimer', null]),
             'heading'     => 'Supprimer cette catégorie ?',
             'what'        => $category['name'],
             'consequence' => 'La catégorie disparaîtra des listes et des formulaires.',

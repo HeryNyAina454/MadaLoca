@@ -48,7 +48,7 @@
 <?php else: ?>
     <p class="count" aria-live="polite"><?= (int) $total ?> produit<?= $total > 1 ? 's' : '' ?> — page <?= (int) $page ?> sur <?= (int) $pages ?></p>
     <div class="table-wrap">
-    <table>
+    <table class="stack">
         <thead>
             <tr>
                 <?= sort_header($base, $params, 'nom', 'Nom') ?>
@@ -64,14 +64,14 @@
         <tbody>
         <?php foreach ($products as $p): ?>
             <tr>
-                <td><?= e($p['name']) ?></td>
-                <td><?= e($p['category_name']) ?></td>
-                <td><?= e(Product::KINDS[$p['kind']] ?? $p['kind']) ?></td>
-                <td><?= $p['plate'] ? e($p['plate']) : '—' ?></td>
-                <td class="num"><?= e(ariary($p['daily_price'])) ?></td>
-                <td class="num"><?= (int) $p['stock'] ?></td>
-                <td><?= e(Product::STATUSES[$p['status']] ?? $p['status']) ?></td>
-                <td><a href="/produits/<?= (int) $p['id'] ?>">Voir la fiche</a></td>
+                <td data-label="Nom"><?= e($p['name']) ?></td>
+                <td data-label="Catégorie"><?= e($p['category_name']) ?></td>
+                <td data-label="Type"><?= e(Product::KINDS[$p['kind']] ?? $p['kind']) ?></td>
+                <td data-label="Immatriculation"><?= $p['plate'] ? e($p['plate']) : '—' ?></td>
+                <td class="num" data-label="Prix / jour"><?= e(ariary($p['daily_price'])) ?></td>
+                <td class="num" data-label="Stock"><?= (int) $p['stock'] ?></td>
+                <td data-label="État"><?= e(Product::STATUSES[$p['status']] ?? $p['status']) ?></td>
+                <td class="row-link"><a href="/produits/<?= (int) $p['id'] ?>">Voir la fiche</a></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

@@ -13,24 +13,25 @@ $nav = function (string $href, string $label) use ($path): string {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title) ?> · MadaLoca</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
 <header class="topbar">
-    <a class="brand" href="/">MadaLoca</a>
+    <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="32" height="32"> MadaLoca</a>
     <nav aria-label="Menu principal">
         <?= $nav('/', 'Accueil') ?>
         <?php if ($user): ?>
             <?php if (in_array($user['role'], ['gestionnaire', 'administrateur'], true)): ?>
-                <a href="/tableau-de-bord">Tableau de bord</a>
+                <?= $nav('/tableau-de-bord', 'Tableau de bord') ?>
             <?php endif; ?>
-            <a href="/commandes">Locations</a>
-            <a href="/clients">Clients</a>
-            <a href="/produits">Produits</a>
-            <a href="/categories">Catégories</a>
+            <?= $nav('/commandes', 'Locations') ?>
+            <?= $nav('/clients', 'Clients') ?>
+            <?= $nav('/produits', 'Produits') ?>
+            <?= $nav('/categories', 'Catégories') ?>
             <?php if ($user['role'] === 'administrateur'): ?>
-                <a href="/admin/supprimes">Éléments supprimés</a>
+                <?= $nav('/admin/supprimes', 'Éléments supprimés') ?>
             <?php endif; ?>
         <?php else: ?>
             <?= $nav('/connexion', 'Connexion') ?>
