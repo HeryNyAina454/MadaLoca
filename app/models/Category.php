@@ -9,6 +9,7 @@ class Category
             "SELECT c.*, COUNT(p.id) AS product_count
              FROM categories c
              LEFT JOIN products p ON p.category_id = c.id AND p.deleted_at IS NULL
+             WHERE c.deleted_at IS NULL
              GROUP BY c.id
              ORDER BY c.name"
         )->fetchAll();
@@ -17,20 +18,20 @@ class Category
     /** Liste simple pour les menus déroulants : [id => nom]. */
     public static function options(): array
     {
-        $rows = db()->query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
+        $rows = db()->query('SELECT id, name FROM categories WHERE deleted_at IS NULL ORDER BY name')->fetchAll();
         return array_column($rows, 'name', 'id');
     }
 
     public static function find(int $id): ?array
     {
-        $stmt = db()->prepare('SELECT * FROM categories WHERE id = ?');
+        $stmt = db()->prepare('SELECT * FROM categories WHERE id = ? AND deleted_at IS NULL');
         $stmt->execute([$id]);
         return $stmt->fetch() ?: null;
     }
 
     public static function nameTaken(string $name, ?int $exceptId = null): bool
     {
-        $stmt = db()->prepare('SELECT COUNT(*) FROM categories WHERE lower(name) = lower(?) AND id != ?');
+        $stmt = db()->prepare('SELECT COUNT(*) FROM categories WHERE lower(name) = lower(?) AND deleted_at IS NULL AND id != ?');
         $stmt->execute([$name, $exceptId ?? 0]);
         return (int) $stmt->fetchColumn() > 0;
     }
@@ -66,7 +67,24 @@ class Category
 
     public static function update(int $id, array $v): void
     {
-        $stmt = db()->prepare('UPDATE categories SET name = ?, description = ? WHERE id = ?');
+        $stmt = db()->prepare('UPDATE categories SET name = ?, description = ? WHERE id = ? AND deleted_at IS NULL');
         $stmt->execute([$v['name'], $v['description'] === '' ? null : $v['description'], $id]);
+    }
+
+    // --- Suppression ---
+
+    /** Nombre de produits (non supprimés) encore rangés dans la catégorie. */
+    public static function activeProductCount(int $id): int
+    {
+        $stmt = db()->prepare('SELECT COUNT(*) FROM products WHERE category_id = ? AND deleted_at IS NULL');
+        $stmt->execute([$id]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** Suppression logique : refusée tant que des produits utilisent la catégorie. */
+    public static function softDelete(int $id): void
+    {
+        db()->prepare('UPDATE categories SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL')
+            ->execute([$id]);
     }
 }

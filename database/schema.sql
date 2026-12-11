@@ -42,13 +42,17 @@ CREATE TABLE customers (
 CREATE UNIQUE INDEX ux_customers_license
     ON customers (license_number) WHERE deleted_at IS NULL;
 
--- Catégories de véhicules et d'options
+-- Catégories de véhicules et d'options (suppression logique : deleted_at)
 CREATE TABLE categories (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    name        TEXT NOT NULL UNIQUE CHECK (length(name) BETWEEN 2 AND 60),
+    name        TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 60),
     description TEXT CHECK (description IS NULL OR length(description) <= 255),
-    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at  TEXT
 );
+-- Nom unique parmi les catégories non supprimées (on peut recréer un nom supprimé)
+CREATE UNIQUE INDEX ux_categories_name
+    ON categories (lower(name)) WHERE deleted_at IS NULL;
 
 -- Véhicules et options (chauffeur, siège bébé...), suppression logique
 CREATE TABLE products (
@@ -72,16 +76,22 @@ CREATE UNIQUE INDEX ux_products_plate
     ON products (plate) WHERE plate IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX ix_products_category ON products (category_id);
 
--- Locations (commandes). Le total n'est pas stocké : il se calcule depuis les lignes.
+-- Locations (commandes).
+-- Statuts : brouillon (draft) -> reservee (validated) -> en_cours (delivered : véhicule remis)
+--           -> rendue (véhicule revenu) ; annulee (cancelled) depuis brouillon ou reservee.
+-- total = somme(unit_price x quantity) x nombre de jours. Il est recalculé par l'application
+-- (Order::recalculateTotal) à chaque modification des lignes ou des dates.
 CREATE TABLE orders (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     customer_id INTEGER NOT NULL REFERENCES customers (id) ON DELETE RESTRICT,
-    user_id     INTEGER NOT NULL REFERENCES users (id)     ON DELETE RESTRICT,
+    user_id     INTEGER NOT NULL REFERENCES users (id)     ON DELETE RESTRICT, -- employé qui a saisi
     start_date  TEXT    NOT NULL,           -- 1er jour de location (inclus)
     end_date    TEXT    NOT NULL,           -- dernier jour de location (inclus)
-    status      TEXT    NOT NULL DEFAULT 'reservee'
-                CHECK (status IN ('reservee', 'en_cours', 'rendue', 'annulee')),
+    status      TEXT    NOT NULL DEFAULT 'brouillon'
+                CHECK (status IN ('brouillon', 'reservee', 'en_cours', 'rendue', 'annulee')),
+    total       INTEGER NOT NULL DEFAULT 0 CHECK (total >= 0),  -- en Ariary
     created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at  TEXT,
     CHECK (end_date >= start_date)
 );
@@ -90,7 +100,11 @@ CREATE INDEX ix_orders_user     ON orders (user_id);
 CREATE INDEX ix_orders_status   ON orders (status);
 CREATE INDEX ix_orders_dates    ON orders (start_date, end_date);
 
--- Lignes d'une location : un véhicule ou une option, au prix du jour de la location
+-- Suppression : voir docs/suppression.md (logique pour le gestionnaire, définitive pour l'administrateur).
+-- ON DELETE RESTRICT partout : la base refuse d'effacer une ligne encore utilisée ailleurs.
+
+-- Lignes d'une location : un véhicule ou une option.
+-- unit_price = prix par jour COPIÉ au moment de l'ajout : un changement de tarif ne modifie pas les anciennes locations.
 CREATE TABLE order_lines (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id   INTEGER NOT NULL REFERENCES orders (id)   ON DELETE RESTRICT,

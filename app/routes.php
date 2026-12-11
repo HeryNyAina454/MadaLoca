@@ -51,3 +51,43 @@ Flight::group('/categories', function ($router) {
     $router->get('/@id:[0-9]+/modifier',      [CategoryController::class, 'edit']);
     $router->post('/@id:[0-9]+/modifier',     [CategoryController::class, 'update']);
 }, [$managers]);
+
+// --- Locations (commandes) : tous les connectés ---
+// Les droits fins (sa propre location, annulation par le gestionnaire) sont vérifiés dans OrderController.
+Flight::group('/commandes', function ($router) {
+    $router->get('',                          [OrderController::class, 'index']);
+    $router->get('/nouvelle',                 [OrderController::class, 'create']);
+    $router->post('',                         [OrderController::class, 'store']);
+    $router->get('/@id:[0-9]+',               [OrderController::class, 'show']);
+    $router->get('/@id:[0-9]+/modifier',      [OrderController::class, 'edit']);
+    $router->post('/@id:[0-9]+/modifier',     [OrderController::class, 'update']);
+    $router->post('/@id:[0-9]+/statut',       [OrderController::class, 'status']);
+}, [$connected]);
+
+// --- Suppression logique : gestionnaire et administrateur ---
+Flight::group('', function ($router) {
+    $router->get('/produits/@id:[0-9]+/supprimer',    [ProductController::class, 'confirmDelete']);
+    $router->post('/produits/@id:[0-9]+/supprimer',   [ProductController::class, 'destroy']);
+    $router->get('/categories/@id:[0-9]+/supprimer',  [CategoryController::class, 'confirmDelete']);
+    $router->post('/categories/@id:[0-9]+/supprimer', [CategoryController::class, 'destroy']);
+    $router->get('/commandes/@id:[0-9]+/supprimer',   [OrderController::class, 'confirmDelete']);
+    $router->post('/commandes/@id:[0-9]+/supprimer',  [OrderController::class, 'destroy']);
+}, [$managers]);
+
+// --- Suppression définitive : administrateur seulement ---
+$admins = new AuthMiddleware(['administrateur']);
+Flight::group('/admin/supprimes', function ($router) {
+    $router->get('',                                                    [AdminController::class, 'trash']);
+    $router->get('/@type:clients|produits|categories|commandes/@id:[0-9]+',  [AdminController::class, 'confirmPurge']);
+    $router->post('/@type:clients|produits|categories|commandes/@id:[0-9]+', [AdminController::class, 'purge']);
+}, [$admins]);
+
+// --- Tableau de bord : gestionnaire et administrateur ---
+Flight::route('GET /tableau-de-bord', [DashboardController::class, 'index'])->addMiddleware($managers);
+
+// --- Profil : tout utilisateur connecté, pour son propre compte uniquement (aucun identifiant dans l'adresse) ---
+Flight::group('/profil', function ($router) {
+    $router->get('',               [ProfileController::class, 'show']);
+    $router->post('',              [ProfileController::class, 'update']);
+    $router->post('/mot-de-passe', [ProfileController::class, 'password']);
+}, [$connected]);

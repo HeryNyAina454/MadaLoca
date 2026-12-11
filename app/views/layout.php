@@ -14,9 +14,16 @@
     <nav aria-label="Menu principal">
         <a href="/">Accueil</a>
         <?php if ($user): ?>
+            <?php if (in_array($user['role'], ['gestionnaire', 'administrateur'], true)): ?>
+                <a href="/tableau-de-bord">Tableau de bord</a>
+            <?php endif; ?>
+            <a href="/commandes">Locations</a>
             <a href="/clients">Clients</a>
             <a href="/produits">Produits</a>
             <a href="/categories">Catégories</a>
+            <?php if ($user['role'] === 'administrateur'): ?>
+                <a href="/admin/supprimes">Éléments supprimés</a>
+            <?php endif; ?>
         <?php else: ?>
             <a href="/connexion">Connexion</a>
             <a href="/inscription">Inscription</a>
@@ -25,7 +32,7 @@
     <?php if ($user): ?>
         <form class="logout" method="post" action="/deconnexion">
             <?= csrf_field() ?>
-            <span><?= e($user['name']) ?> (<?= e($user['role']) ?>)</span>
+            <a href="/profil"><?= e($user['name']) ?> (<?= e($user['role']) ?>)</a>
             <button type="submit">Déconnexion</button>
         </form>
     <?php endif; ?>
@@ -38,25 +45,7 @@
     <?php endforeach; ?>
     <?= $content ?>
 </main>
-<script>
-// Retour visuel pendant l'envoi : bouton désactivé, indicateur de chargement, texte explicite
-document.addEventListener('submit', function (e) {
-    var form = e.target;
-    if (!form.dataset || !form.dataset.loading) { return; }
-    var btn = form.querySelector('button[type=submit]');
-    if (!btn) { return; }
-    btn.dataset.label = btn.textContent;
-    btn.textContent = form.dataset.loading;
-    btn.setAttribute('aria-busy', 'true');
-    btn.disabled = true;
-});
-// Retour arrière du navigateur : on remet le bouton dans son état normal
-window.addEventListener('pageshow', function () {
-    document.querySelectorAll('button[aria-busy]').forEach(function (b) {
-        b.disabled = false; b.removeAttribute('aria-busy');
-        if (b.dataset.label) { b.textContent = b.dataset.label; }
-    });
-});
-</script>
+<script src="/js/app.js"></script>
+<script src="/js/list.js" defer></script>
 </body>
 </html>

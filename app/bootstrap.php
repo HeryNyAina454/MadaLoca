@@ -1,6 +1,9 @@
 <?php
 // Initialisation : session, chargement des classes, vues, pages d'erreur
 
+// Fuseau horaire de Madagascar : « aujourd'hui » est calculé à l'heure locale
+date_default_timezone_set('Indian/Antananarivo');
+
 // Session : cookie inaccessible au JavaScript (HttpOnly), envoyé uniquement sur HTTPS si le site l'est (Secure),
 // limité aux requêtes du site (SameSite), et identifiant imposé par le serveur (mode strict).
 $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';

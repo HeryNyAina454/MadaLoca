@@ -4,6 +4,7 @@
     <?php if ($canEdit): ?>
         <div class="actions">
             <a class="btn" href="/produits/<?= (int) $product['id'] ?>/modifier">Modifier</a>
+            <a class="btn btn-danger" href="/produits/<?= (int) $product['id'] ?>/supprimer">Supprimer</a>
         </div>
     <?php endif; ?>
 </div>

@@ -99,4 +99,67 @@ class User
     {
         db()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([$hash, $id]);
     }
+
+    // --- Profil (étape 7) ---
+    // Seuls ces champs peuvent être modifiés depuis le profil. Le rôle, l'état du compte et les
+    // compteurs de connexion ne sont JAMAIS lus depuis une requête de profil (liste blanche).
+    public const PROFILE_FIELDS = ['name', 'email'];
+
+    /** Valide le nom et l'e-mail. Changer d'e-mail (identifiant de connexion) demande le mot de passe actuel. */
+    public static function validateProfile(array $input, array $user): array
+    {
+        $v = [
+            'name'  => trim((string) ($input['name'] ?? '')),
+            'email' => strtolower(trim((string) ($input['email'] ?? ''))),
+        ];
+        $current = (string) ($input['current_password'] ?? '');
+        $errors = [];
+
+        if (str_len($v['name']) < 2 || str_len($v['name']) > 100) {
+            $errors['name'] = 'Le nom doit contenir entre 2 et 100 caractères.';
+        }
+
+        if ($v['email'] === '' || !filter_var($v['email'], FILTER_VALIDATE_EMAIL) || strlen($v['email']) > 254) {
+            $errors['email'] = "L'adresse e-mail n'est pas valide (exemple : nom@exemple.mg).";
+        } elseif ($v['email'] !== strtolower($user['email'])) {
+            $other = self::findByEmail($v['email']);
+            if ($other !== null && (int) $other['id'] !== (int) $user['id']) {
+                $errors['email'] = 'Un compte existe déjà avec cette adresse e-mail.';
+            } elseif (!password_verify($current, $user['password_hash'])) {
+                // Vérification supplémentaire : l'e-mail sert à se connecter
+                $errors['current_password'] = 'Pour changer d\'adresse e-mail, saisissez votre mot de passe actuel.';
+            }
+        }
+
+        return [$v, $errors];
+    }
+
+    /** Met à jour UNIQUEMENT le nom et l'e-mail (requête écrite en dur, sans colonne venant du formulaire). */
+    public static function updateProfile(int $id, array $v): void
+    {
+        db()->prepare('UPDATE users SET name = ?, email = ? WHERE id = ?')->execute([$v['name'], $v['email'], $id]);
+    }
+
+    /** Changement de mot de passe : l'ancien est obligatoire. Retourne [nouveau mot de passe, erreurs]. */
+    public static function validatePasswordChange(array $input, array $user): array
+    {
+        $old = (string) ($input['old_password'] ?? '');
+        $new = (string) ($input['new_password'] ?? '');
+        $confirm = (string) ($input['new_password_confirm'] ?? '');
+        $errors = [];
+
+        if ($old === '' || !password_verify($old, $user['password_hash'])) {
+            $errors['old_password'] = "L'ancien mot de passe est incorrect.";
+        }
+        if (str_len($new) < self::PASSWORD_MIN_CHARS) {
+            $errors['new_password'] = 'Le nouveau mot de passe doit contenir au moins ' . self::PASSWORD_MIN_CHARS . ' caractères.';
+        } elseif (strlen($new) > self::PASSWORD_MAX_BYTES) {
+            $errors['new_password'] = 'Le mot de passe est trop long (' . self::PASSWORD_MAX_BYTES . ' octets au plus).';
+        } elseif ($new === $old) {
+            $errors['new_password'] = "Le nouveau mot de passe doit être différent de l'ancien.";
+        } elseif ($new !== $confirm) {
+            $errors['new_password_confirm'] = 'La confirmation ne correspond pas au nouveau mot de passe.';
+        }
+        return [$new, $errors];
+    }
 }

@@ -23,7 +23,10 @@
                 <td><?= $c['description'] ? e($c['description']) : '—' ?></td>
                 <td class="num"><?= (int) $c['product_count'] ?></td>
                 <?php if ($canEdit): ?>
-                    <td><a href="/categories/<?= (int) $c['id'] ?>/modifier">Modifier</a></td>
+                    <td class="row-actions">
+                        <a href="/categories/<?= (int) $c['id'] ?>/modifier">Modifier</a>
+                        <a href="/categories/<?= (int) $c['id'] ?>/supprimer">Supprimer</a>
+                    </td>
                 <?php endif; ?>
             </tr>
         <?php endforeach; ?>
