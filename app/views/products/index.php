@@ -1,14 +1,14 @@
 <?php $base = '/produits'; ?>
 <div class="head">
-    <h1>Produits</h1>
+    <h1><?= e(t('Produits')) ?></h1>
     <?php if ($canEdit): ?>
-        <a class="btn" href="/produits/nouveau">Nouveau produit</a>
+        <a class="btn" href="/produits/nouveau"><?= e(t('Nouveau produit')) ?></a>
     <?php endif; ?>
 </div>
 
 <form class="toolbar filters" method="get" action="/produits" role="search" data-autosubmit>
     <div class="filter">
-        <label for="q">Rechercher</label>
+        <label for="q"><?= e(t('Rechercher')) ?></label>
         <input id="q" type="search" name="q" value="<?= e($params['q']) ?>" placeholder="Nom ou immatriculation" data-debounce>
     </div>
     <div class="filter">
@@ -30,8 +30,8 @@
     <input type="hidden" name="tri" value="<?= e($params['tri']) ?>">
     <input type="hidden" name="ordre" value="<?= e($params['ordre']) ?>">
     <div class="filter buttons">
-        <button type="submit">Filtrer</button>
-        <?php if ($filtered): ?><a href="/produits">Effacer les filtres</a><?php endif; ?>
+        <button type="submit"><?= e(t('Filtrer')) ?></button>
+        <?php if ($filtered): ?><a href="/produits"><?= e(t('Effacer les filtres')) ?></a><?php endif; ?>
     </div>
 </form>
 

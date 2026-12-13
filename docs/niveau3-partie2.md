@@ -75,3 +75,30 @@ ORDER BY p.name;
 
 (Dans le code, la condition répète l'expression au lieu de l'alias `available_now`, que SQLite accepte aussi dans
 le `WHERE`.)
+
+## 3. Préférences de l'utilisateur
+
+Section « Préférences » du profil (`POST /profil/preferences`) : **langue** (français, anglais) et **notifications**.
+Table `user_preferences` (une ligne par compte, valeurs par défaut sans ligne : français, notifications activées).
+Les préférences sont lues en base à chaque page : elles suivent le compte, pas le navigateur, et sont donc retrouvées
+après une déconnexion et sur un autre navigateur.
+
+- **Langue** : aussi modifiable depuis le pied de page de toutes les pages (`POST /langue`). Pour un visiteur non connecté,
+  le choix est gardé dans sa session. L'attribut `<html lang>` suit la langue (lecteurs d'écran).
+- **Notifications** : e-mail à l'employé qui a saisi une location quand **une autre personne** change son statut,
+  écrit dans la langue de l'employé. Les e-mails de sécurité (réinitialisation, vérification, changement d'adresse)
+  sont toujours envoyés : on ne peut pas les couper.
+
+### Organisation des textes traduits
+
+Le **texte français sert de clé** (principe de gettext) : `t('Nouvelle location')` affiche « New rental » en anglais.
+Chaque autre langue a un fichier `app/lang/<code>.php` qui retourne un tableau « texte français => traduction ».
+Des variables sont possibles : `t('Locations en retard : {n}', ['n' => 3])`.
+
+Pourquoi : les vues restent lisibles (on voit le vrai texte, pas une clé comme `dashboard.alerts.late`) ; un texte
+non traduit s'affiche en français au lieu d'une clé technique ; ajouter une langue = ajouter un fichier.
+Limite : si l'on modifie un texte français, il faut modifier la clé dans `en.php` (sinon il s'affiche en français).
+
+Traduit : menu, en-tête, pied de page, titres des pages, accueil, connexion, titres et boutons principaux des listes,
+tableau de bord (alertes et indicateurs), statuts des locations, profil (titres et préférences), notification e-mail.
+Non traduit (point ouvert) : messages de succès et d'erreur, libellés des formulaires de saisie, textes d'aide.

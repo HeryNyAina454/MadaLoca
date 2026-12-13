@@ -1,18 +1,18 @@
 <?php $base = '/clients'; ?>
 <div class="head">
-    <h1>Clients</h1>
-    <a class="btn" href="/clients/nouveau">Nouveau client</a>
+    <h1><?= e(t('Clients')) ?></h1>
+    <a class="btn" href="/clients/nouveau"><?= e(t('Nouveau client')) ?></a>
 </div>
 
 <form class="toolbar filters" method="get" action="/clients" role="search" data-autosubmit>
     <div class="filter">
-        <label for="q">Rechercher</label>
+        <label for="q"><?= e(t('Rechercher')) ?></label>
         <input id="q" type="search" name="q" value="<?= e($params['q']) ?>" placeholder="Nom, prénom, téléphone, permis" data-debounce>
     </div>
     <input type="hidden" name="tri" value="<?= e($params['tri']) ?>">
     <input type="hidden" name="ordre" value="<?= e($params['ordre']) ?>">
     <div class="filter buttons">
-        <button type="submit">Rechercher</button>
+        <button type="submit"><?= e(t('Rechercher')) ?></button>
         <?php if ($params['q'] !== ''): ?><a href="/clients">Effacer la recherche</a><?php endif; ?>
     </div>
 </form>

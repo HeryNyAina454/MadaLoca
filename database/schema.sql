@@ -4,6 +4,7 @@
 -- que pour l'exécution du script. La connexion PDO de l'application doit aussi l'activer.
 PRAGMA foreign_keys = ON;
 
+DROP TABLE IF EXISTS user_preferences;
 DROP TABLE IF EXISTS audit_logs;
 DROP TABLE IF EXISTS email_verifications;
 DROP TABLE IF EXISTS password_reset_requests;
@@ -202,3 +203,14 @@ CREATE TABLE order_status_history (
     CHECK (old_status IS NULL OR old_status <> new_status)
 );
 CREATE INDEX ix_order_status_history_order ON order_status_history (order_id, created_at);
+
+-- Niveau 3, partie 2 : préférences de chaque utilisateur, enregistrées côté serveur
+-- (retrouvées après déconnexion, sur n'importe quel navigateur). Une ligne par compte au plus ;
+-- sans ligne, les valeurs par défaut s'appliquent (français, notifications activées).
+CREATE TABLE user_preferences (
+    user_id       INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE RESTRICT,
+    language      TEXT    NOT NULL DEFAULT 'fr' CHECK (language IN ('fr', 'en')),
+    notifications INTEGER NOT NULL DEFAULT 1 CHECK (notifications IN (0, 1)), -- e-mail quand un autre change le statut de MES locations
+    updated_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+

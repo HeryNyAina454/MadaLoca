@@ -75,6 +75,48 @@ class ProfileController
         Flight::redirect('/profil', 303);
     }
 
+    /** Préférences du compte : langue et notifications, enregistrées en base. */
+    public function preferences(): void
+    {
+        if (!csrf_or_403()) {
+            return;
+        }
+        $data = post_data();
+        $language = (string) ($data['language'] ?? '');
+        if (!isset(Preference::LANGUAGES[$language])) {
+            flash('error', t('Erreur : langue inconnue.'));
+            Flight::redirect('/profil', 303);
+            return;
+        }
+        Preference::save((int) Auth::user()['id'], $language, ($data['notifications'] ?? '') === '1');
+        flash('success', t('Succès : vos préférences sont enregistrées. Elles s\'appliquent sur tous vos navigateurs.', [], $language));
+        Flight::redirect('/profil', 303);
+    }
+
+    /**
+     * Changement rapide de langue (pied de page) : enregistré dans les préférences si l'on est connecté,
+     * sinon dans la session du visiteur. Retour à la page d'origine (adresse interne seulement).
+     */
+    public function language(): void
+    {
+        if (!csrf_or_403()) {
+            return;
+        }
+        $data = post_data();
+        $language = (string) ($data['language'] ?? '');
+        if (isset(Preference::LANGUAGES[$language])) {
+            $user = Auth::user();
+            if ($user !== null) {
+                $p = Preference::get((int) $user['id']);
+                Preference::save((int) $user['id'], $language, (bool) $p['notifications']);
+            } else {
+                $_SESSION['lang'] = $language;
+            }
+        }
+        $back = (string) ($data['back'] ?? '/');
+        Flight::redirect(preg_match('#^/(?![/\\\\])#', $back) ? $back : '/', 303);
+    }
+
     /** Annule un changement d'adresse en attente : le lien envoyé à la nouvelle adresse ne fonctionne plus. */
     public function cancelEmailChange(): void
     {
@@ -108,6 +150,7 @@ class ProfileController
             'errors'         => $profileErrors,
             'passwordErrors' => $passwordErrors,
             'pending'        => EmailVerification::pendingChange((int) Auth::user()['id']),
+            'prefs'          => Preference::get((int) Auth::user()['id']),
         ], $status, 'Mon profil');
     }
 }

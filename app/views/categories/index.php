@@ -1,7 +1,7 @@
 <div class="head">
-    <h1>Catégories</h1>
+    <h1><?= e(t('Catégories')) ?></h1>
     <?php if ($canEdit): ?>
-        <a class="btn" href="/categories/nouvelle">Nouvelle catégorie</a>
+        <a class="btn" href="/categories/nouvelle"><?= e(t('Nouvelle catégorie')) ?></a>
     <?php endif; ?>
 </div>
 

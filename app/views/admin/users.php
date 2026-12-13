@@ -1,10 +1,10 @@
 <?php $base = '/admin/utilisateurs'; $roles = UserAdminController::ROLES; ?>
-<h1>Utilisateurs</h1>
+<h1><?= e(t('Utilisateurs')) ?></h1>
 <p class="hint">Seul l'administrateur change les rôles. Chaque changement est inscrit dans le <a href="/admin/journal?action=role_modifie">journal</a>.</p>
 
 <form class="toolbar filters" method="get" action="<?= e($base) ?>" role="search" data-autosubmit>
     <div class="filter">
-        <label for="q">Rechercher</label>
+        <label for="q"><?= e(t('Rechercher')) ?></label>
         <input id="q" type="search" name="q" value="<?= e($params['q']) ?>" placeholder="Nom ou e-mail" data-debounce>
     </div>
     <div class="filter">
@@ -12,8 +12,8 @@
         <select id="role" name="role"><?= select_options($roles, $params['role'], 'Tous') ?></select>
     </div>
     <div class="filter buttons">
-        <button type="submit">Filtrer</button>
-        <?php if ($params['q'] !== '' || $params['role'] !== ''): ?><a href="<?= e($base) ?>">Effacer les filtres</a><?php endif; ?>
+        <button type="submit"><?= e(t('Filtrer')) ?></button>
+        <?php if ($params['q'] !== '' || $params['role'] !== ''): ?><a href="<?= e($base) ?>"><?= e(t('Effacer les filtres')) ?></a><?php endif; ?>
     </div>
 </form>
 

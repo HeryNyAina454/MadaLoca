@@ -1,12 +1,12 @@
 <?php $base = '/commandes'; ?>
 <div class="head">
-    <h1>Locations</h1>
-    <a class="btn" href="/commandes/nouvelle">Nouvelle location</a>
+    <h1><?= e(t('Locations')) ?></h1>
+    <a class="btn" href="/commandes/nouvelle"><?= e(t('Nouvelle location')) ?></a>
 </div>
 
 <form class="toolbar filters" method="get" action="/commandes" role="search" data-autosubmit>
     <div class="filter">
-        <label for="q">Rechercher</label>
+        <label for="q"><?= e(t('Rechercher')) ?></label>
         <input id="q" type="search" name="q" value="<?= e($params['q']) ?>" placeholder="Client, téléphone ou n°" data-debounce>
     </div>
     <div class="filter">
@@ -37,8 +37,8 @@
     <input type="hidden" name="tri" value="<?= e($params['tri']) ?>">
     <input type="hidden" name="ordre" value="<?= e($params['ordre']) ?>">
     <div class="filter buttons">
-        <button type="submit">Filtrer</button>
-        <?php if ($filtered): ?><a href="/commandes">Effacer les filtres</a><?php endif; ?>
+        <button type="submit"><?= e(t('Filtrer')) ?></button>
+        <?php if ($filtered): ?><a href="/commandes"><?= e(t('Effacer les filtres')) ?></a><?php endif; ?>
     </div>
 </form>
 

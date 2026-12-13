@@ -12,41 +12,41 @@ $slot = $plotW / max(1, $n);
 $labelEvery = max(1, (int) ceil($n / 12)); // au plus 12 étiquettes sur l'axe horizontal
 $short = fn ($v) => $v >= 1000000 ? rtrim(rtrim(number_format($v / 1000000, 1, ',', ''), '0'), ',') . ' M' : ($v >= 1000 ? round($v / 1000) . ' k' : (string) $v);
 ?>
-<h1>Tableau de bord</h1>
+<h1><?= e(t('Tableau de bord')) ?></h1>
 
 <form class="toolbar filters" method="get" action="/tableau-de-bord" aria-label="Choix de la période">
     <div class="filter">
-        <label for="periode">Période</label>
+        <label for="periode"><?= e(t('Période')) ?></label>
         <select id="periode" name="periode" onchange="this.form.du.value=''; this.form.au.value=''; this.form.submit()">
             <?= select_options(Dashboard::PERIODS, $period, $period === '' ? 'Dates choisies' : null) ?>
         </select>
     </div>
     <div class="filter">
-        <label for="du">Du</label>
+        <label for="du"><?= e(t('Du')) ?></label>
         <input id="du" type="date" name="du" value="<?= e($period === '' ? $from : '') ?>">
     </div>
     <div class="filter">
-        <label for="au">Au</label>
+        <label for="au"><?= e(t('Au')) ?></label>
         <input id="au" type="date" name="au" value="<?= e($period === '' ? $to : '') ?>">
     </div>
-    <div class="filter buttons"><button type="submit">Afficher</button></div>
+    <div class="filter buttons"><button type="submit"><?= e(t('Afficher')) ?></button></div>
 </form>
 <p class="hint">Période affichée : du <strong><?= e($from) ?></strong> au <strong><?= e($to) ?></strong> (date de début des locations).</p>
 
 <?php $nStock = count($alerts['stock_bas']['items']); $nLate = count($alerts['retard']['items']); ?>
 <section class="alerts" aria-labelledby="alerts-title">
-    <h2 id="alerts-title">Alertes</h2>
+    <h2 id="alerts-title"><?= e(t('Alertes')) ?></h2>
     <?php if ($nStock === 0 && $nLate === 0): ?>
-        <p class="alert alert-ok"><span class="alert-icon" aria-hidden="true">✓</span> Aucune alerte : stock suffisant et aucune location en retard.</p>
+        <p class="alert alert-ok"><span class="alert-icon" aria-hidden="true">✓</span> <?= e(t('Aucune alerte : stock suffisant et aucune location en retard.')) ?></p>
     <?php else: ?>
         <ul class="alert-list">
             <?php if ($nStock > 0): ?>
                 <li class="alert alert-warn">
                     <span class="alert-icon" aria-hidden="true">⚠</span>
                     <div>
-                        <strong>Stock bas : <?= $nStock ?> produit<?= $nStock > 1 ? 's' : '' ?></strong>
-                        — <?php foreach ($alerts['stock_bas']['items'] as $i => $p): ?><?= $i ? ', ' : '' ?><?= e($p['name']) ?> (<?= (int) $p['available_now'] ?> disponible<?= $p['available_now'] > 1 ? 's' : '' ?>, seuil <?= (int) $p['low_stock_threshold'] ?>)<?php endforeach; ?>.
-                        <a href="<?= e($alerts['stock_bas']['link']) ?>">Voir les produits en stock bas</a>
+                        <strong><?= e(t($nStock > 1 ? 'Stock bas : {n} produits' : 'Stock bas : {n} produit', ['n' => $nStock])) ?></strong>
+                        — <?php foreach ($alerts['stock_bas']['items'] as $i => $p): ?><?= $i ? ', ' : '' ?><?= e($p['name']) ?> (<?= e(t($p['available_now'] > 1 ? '{n} disponibles, seuil {s}' : '{n} disponible, seuil {s}', ['n' => (int) $p['available_now'], 's' => (int) $p['low_stock_threshold']])) ?>)<?php endforeach; ?>.
+                        <a href="<?= e($alerts['stock_bas']['link']) ?>"><?= e(t('Voir les produits en stock bas')) ?></a>
                     </div>
                 </li>
             <?php endif; ?>
@@ -54,9 +54,9 @@ $short = fn ($v) => $v >= 1000000 ? rtrim(rtrim(number_format($v / 1000000, 1, '
                 <li class="alert alert-danger">
                     <span class="alert-icon" aria-hidden="true">⏰</span>
                     <div>
-                        <strong>Locations en retard : <?= $nLate ?></strong>
-                        — <?php foreach (array_slice($alerts['retard']['items'], 0, 5) as $i => $o): ?><?= $i ? ', ' : '' ?>n° <?= (int) $o['id'] ?> <?= e($o['first_name'] . ' ' . $o['last_name']) ?> (<?= $o['status'] === 'en_cours' ? 'retour prévu le ' . e($o['end_date']) : 'départ prévu le ' . e($o['start_date']) ?>)<?php endforeach; ?><?= $nLate > 5 ? '…' : '' ?>.
-                        <a href="<?= e($alerts['retard']['link']) ?>">Voir les locations en retard</a>
+                        <strong><?= e(t('Locations en retard : {n}', ['n' => $nLate])) ?></strong>
+                        — <?php foreach (array_slice($alerts['retard']['items'], 0, 5) as $i => $o): ?><?= $i ? ', ' : '' ?>n° <?= (int) $o['id'] ?> <?= e($o['first_name'] . ' ' . $o['last_name']) ?> (<?= e($o['status'] === 'en_cours' ? t('retour prévu le {d}', ['d' => $o['end_date']]) : t('départ prévu le {d}', ['d' => $o['start_date']])) ?>)<?php endforeach; ?><?= $nLate > 5 ? '…' : '' ?>.
+                        <a href="<?= e($alerts['retard']['link']) ?>"><?= e(t('Voir les locations en retard')) ?></a>
                     </div>
                 </li>
             <?php endif; ?>
@@ -66,17 +66,17 @@ $short = fn ($v) => $v >= 1000000 ? rtrim(rtrim(number_format($v / 1000000, 1, '
 
 <div class="kpis">
     <a class="kpi" href="<?= e($links['today']) ?>">
-        <span class="kpi-label">Locations du jour</span>
+        <span class="kpi-label"><?= e(t('Locations du jour')) ?></span>
         <span class="kpi-value"><?= (int) $today['n'] ?></span>
         <span class="kpi-sub">qui commencent aujourd'hui — <?= e(ariary($today['amount'])) ?></span>
     </a>
     <a class="kpi" href="<?= e($links['revenue']) ?>">
-        <span class="kpi-label">Chiffre d'affaires de la période</span>
+        <span class="kpi-label"><?= e(t('Chiffre d\'affaires de la période')) ?></span>
         <span class="kpi-value"><?= e(ariary($revenue['amount'])) ?></span>
         <span class="kpi-sub"><?= (int) $revenue['n'] ?> location<?= $revenue['n'] > 1 ? 's' : '' ?> réservée(s), en cours ou rendue(s)</span>
     </a>
     <a class="kpi" href="<?= e($links['pending']) ?>">
-        <span class="kpi-label">Locations en attente</span>
+        <span class="kpi-label"><?= e(t('Locations en attente')) ?></span>
         <span class="kpi-value"><?= (int) $pending['n'] ?></span>
         <span class="kpi-sub">brouillons et réservations — <?= e(ariary($pending['amount'])) ?></span>
     </a>
@@ -85,7 +85,7 @@ $short = fn ($v) => $v >= 1000000 ? rtrim(rtrim(number_format($v / 1000000, 1, '
 
 
 
-<h2>Chiffre d'affaires par <?= $byMonth ? 'mois' : 'jour' ?></h2>
+<h2><?= e(t($byMonth ? 'Chiffre d\'affaires par mois' : 'Chiffre d\'affaires par jour')) ?></h2>
 <?php if ($revenue['n'] === 0): ?>
     <div class="empty">
         <p>Aucune location comptée dans le chiffre d'affaires sur cette période.</p>

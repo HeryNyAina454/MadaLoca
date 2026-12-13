@@ -1,5 +1,5 @@
 <?php $base = '/admin/journal'; ?>
-<h1>Journal des actions sensibles</h1>
+<h1><?= e(t('Journal des actions sensibles')) ?></h1>
 <p class="hint">Connexions, comptes, rôles et suppressions. Le journal ne contient aucun mot de passe ni aucun jeton.
 Heures affichées à l'heure de Madagascar.</p>
 
@@ -21,8 +21,8 @@ Heures affichées à l'heure de Madagascar.</p>
         <input id="au" type="date" name="au" value="<?= e($params['au']) ?>">
     </div>
     <div class="filter buttons">
-        <button type="submit">Filtrer</button>
-        <?php if ($filtered): ?><a href="<?= e($base) ?>">Effacer les filtres</a><?php endif; ?>
+        <button type="submit"><?= e(t('Filtrer')) ?></button>
+        <?php if ($filtered): ?><a href="<?= e($base) ?>"><?= e(t('Effacer les filtres')) ?></a><?php endif; ?>
     </div>
 </form>
 
