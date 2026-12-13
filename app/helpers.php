@@ -285,3 +285,38 @@ function remembered_list(string $key, string $default): string
     $url = $_SESSION[$key] ?? $default;
     return (is_string($url) && str_starts_with($url, $default)) ? $url : $default;
 }
+
+// --- Langue de l'interface (niveau 3, partie 2) ---
+// Organisation : le texte français sert de clé (principe de gettext). Chaque autre langue a un fichier
+// app/lang/<code>.php qui retourne un tableau « texte français => traduction ». Un texte non traduit
+// s'affiche en français : l'interface n'affiche jamais une clé technique.
+
+/** Langue courante : celle des préférences si l'on est connecté, sinon celle choisie en visiteur (session). */
+function lang(): string
+{
+    $user = Auth::user();
+    if ($user !== null) {
+        return Preference::get((int) $user['id'])['language'];
+    }
+    $l = $_SESSION['lang'] ?? 'fr';
+    return isset(Preference::LANGUAGES[$l]) ? $l : 'fr';
+}
+
+/** Traduit un texte français dans la langue courante (ou $lang) ; {n}, {nom}… sont remplacés par $vars. */
+function t(string $text, array $vars = [], ?string $lang = null): string
+{
+    static $dicts = [];
+    $lang = $lang ?? lang();
+    if ($lang !== 'fr') {
+        if (!isset($dicts[$lang])) {
+            $file = __DIR__ . '/lang/' . basename($lang) . '.php';
+            $dicts[$lang] = is_file($file) ? require $file : [];
+        }
+        $text = $dicts[$lang][$text] ?? $text;
+    }
+    foreach ($vars as $k => $v) {
+        $text = str_replace('{' . $k . '}', (string) $v, $text);
+    }
+    return $text;
+}
+

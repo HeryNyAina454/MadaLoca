@@ -90,4 +90,83 @@ check('Suppression définitive écrite dans le journal', $logCount("action = 'su
 $admin->get('/admin/supprimes');
 check('Ancienne adresse /admin/supprimes redirigée vers /corbeille', $admin->status === 301 && str_ends_with($admin->location, '/corbeille'));
 
+// =====================================================================
+section('Étape 2 : alertes du tableau de bord');
+// =====================================================================
+
+$gerant->get('/tableau-de-bord');
+check('Alerte de stock bas affichée (siège bébé : 1 disponible, seuil 1)', $gerant->sees('Stock bas : 1 produit') && $gerant->sees('Siège bébé (1 disponible, seuil 1)'));
+check('Alerte de locations en retard affichée (3 en démonstration)', $gerant->sees('Locations en retard : 3'));
+check('Alertes avec une icône ET un texte (pas la couleur seule)', substr_count($gerant->body, 'class="alert-icon" aria-hidden="true"') === 2
+    && $gerant->sees('<strong>Stock bas'));
+
+$gerant->get('/produits?alerte=stock_bas');
+check('Lien de l\'alerte : liste des produits filtrée, même nombre (1)', $gerant->sees('1 produit —') && $gerant->sees('Siège bébé') && !$gerant->sees('Renault Clio'));
+$gerant->get('/commandes?retard=1');
+check('Lien de l\'alerte : liste des locations en retard, même nombre (3)', $gerant->sees('3 locations —'));
+
+// Le seuil est propre à chaque produit et se règle dans le formulaire
+$gerant->get('/produits/11/modifier');
+$gerant->post('/produits/11/modifier', ['name' => 'GPS', 'kind' => 'option', 'category_id' => 5, 'plate' => '',
+    'daily_price' => 15000, 'stock' => 4, 'status' => 'disponible', 'low_stock_threshold' => 3]);
+$gerant->get('/tableau-de-bord');
+check('Seuil modifié dans le formulaire produit : le GPS passe en stock bas (3 disponibles, seuil 3)', $gerant->sees('Stock bas : 2 produits'));
+$gerant->get('/produits/11/modifier');
+$gerant->post('/produits/11/modifier', ['name' => 'GPS', 'kind' => 'option', 'category_id' => 5, 'plate' => '',
+    'daily_price' => 15000, 'stock' => 4, 'status' => 'disponible', 'low_stock_threshold' => '-2']);
+check('Seuil négatif refusé par la validation serveur', $gerant->status === 422);
+
+// Le retour de la location n° 4 libère les sièges bébé et retire une location en retard
+$gerant->post('/commandes/4/statut', ['status' => 'rendue'], '/commandes/4');
+$gerant->get('/tableau-de-bord');
+check('Après le retour de la location n° 4 : siège bébé sorti des alertes, 2 locations en retard', !$gerant->sees('Siège bébé (') && $gerant->sees('Locations en retard : 2'));
+$employe->get('/tableau-de-bord');
+check('Tableau de bord et alertes refusés à un utilisateur (403)', $employe->status === 403);
+
+// =====================================================================
+section('Étape 3 : préférences de l\'utilisateur');
+// =====================================================================
+
+$empMail = 'employe@madaloca.test';
+$before = mails_to($empMail);
+$gerant->post('/commandes/6/statut', ['status' => 'en_cours'], '/commandes/6');
+check('Notification par défaut : e-mail à l\'employé quand le gestionnaire change le statut de SA location', mails_to($empMail) === $before + 1
+    && str_contains((string) last_link($empMail, '/commandes/6'), '/commandes/6'));
+
+// L'employé passe en anglais et coupe les notifications
+$employe->post('/profil/preferences', ['language' => 'en', 'notifications' => ''], '/profil');
+$row = $pdo->query('SELECT language, notifications FROM user_preferences WHERE user_id = 3')->fetch();
+check('Préférences enregistrées côté serveur (table user_preferences)', $row !== false && $row['language'] === 'en' && (int) $row['notifications'] === 0);
+$employe->get('/profil');
+check('Interface en anglais après le choix (html lang="en", libellés traduits)', $employe->sees('<html lang="en">') && $employe->sees('<h1>My profile</h1>') && $employe->sees('>Rentals<'));
+
+wait_tick();
+$before = mails_to($empMail);
+$gerant->post('/commandes/8/statut', ['status' => 'en_cours'], '/commandes/8');
+check('Notifications désactivées : aucun e-mail', mails_to($empMail) === $before);
+
+$employe->post('/profil/preferences', ['language' => 'en', 'notifications' => '1'], '/profil');
+wait_tick();
+$gerant->post('/commandes/6/statut', ['status' => 'rendue'], '/commandes/6');
+$files = glob($root . '/storage/mails/*.txt'); sort($files);
+check('Notifications réactivées : e-mail écrit dans la langue de l\'employé', str_contains(file_get_contents(end($files)), 'MadaLoca: rental no. 6 updated'));
+
+$employe->post('/profil/preferences', ['language' => 'xx', 'notifications' => '1'], '/profil');
+check('Langue inconnue refusée (liste blanche)', $pdo->query('SELECT language FROM user_preferences WHERE user_id = 3')->fetchColumn() === 'en');
+
+// Déconnexion, puis connexion depuis un autre navigateur (nouveaux cookies)
+$employe->post('/deconnexion', [], '/profil');
+$other = (new Browser($base))->login('employe@madaloca.test', 'employe123');
+$other->get('/');
+check('Préférences retrouvées après déconnexion puis connexion depuis un autre navigateur', $other->sees('<html lang="en">') && $other->sees('Hello Tojo Rakoto'));
+
+// Visiteur : le choix de langue est gardé dans sa session
+$visitor = new Browser($base);
+$visitor->post('/langue', ['language' => 'en', 'back' => '/connexion'], '/connexion');
+check('Visiteur : retour à la page d\'origine après le choix de la langue', $visitor->status === 303 && str_ends_with($visitor->location, '/connexion'));
+$visitor->get('/connexion');
+check('Visiteur : page de connexion en anglais', $visitor->sees('<h1>Log in</h1>') && $visitor->sees('Forgot your password?'));
+$visitor->post('/langue', ['language' => 'fr', 'back' => '//site-externe.example'], '/connexion');
+check('Retour après le choix de langue limité au site (pas de redirection externe)', str_ends_with($visitor->location, '/') && !str_contains($visitor->location, 'site-externe'));
+
 finish();

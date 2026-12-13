@@ -1,5 +1,5 @@
 <?php $min = User::PASSWORD_MIN_CHARS; $roleLabels = ['utilisateur' => 'Utilisateur', 'gestionnaire' => 'Gestionnaire', 'administrateur' => 'Administrateur']; ?>
-<h1>Mon profil</h1>
+<h1><?= e(t('Mon profil')) ?></h1>
 
 <dl class="details">
     <dt>Rôle</dt><dd><?= e($roleLabels[$user['role']] ?? $user['role']) ?> <span class="hint">(modifiable uniquement par l'administrateur)</span></dd>
@@ -28,7 +28,7 @@
     </div>
 <?php endif; ?>
 
-<h2>Informations</h2>
+<h2><?= e(t('Informations')) ?></h2>
 <?= errors_summary($errors) ?>
 <form method="post" action="/profil" novalidate data-loading="Enregistrement…">
     <?= csrf_field() ?>
@@ -53,7 +53,7 @@
     <div class="actions"><button type="submit">Enregistrer le profil</button></div>
 </form>
 
-<h2>Changer de mot de passe</h2>
+<h2><?= e(t('Changer de mot de passe')) ?></h2>
 <?= errors_summary($passwordErrors) ?>
 <form method="post" action="/profil/mot-de-passe" novalidate data-loading="Enregistrement…">
     <?= csrf_field() ?>
@@ -78,4 +78,20 @@
     </div>
     <p class="hint">Au moins <?= (int) $min ?> caractères : une phrase de passe facile à retenir convient très bien.</p>
     <div class="actions"><button type="submit">Changer le mot de passe</button></div>
+</form>
+
+<h2 id="preferences"><?= e(t('Préférences')) ?></h2>
+<form method="post" action="/profil/preferences" data-loading="<?= e(t('Enregistrement…')) ?>">
+    <?= csrf_field() ?>
+    <div class="field">
+        <label for="language"><?= e(t('Langue de l\'interface')) ?></label>
+        <select id="language" name="language"><?= select_options(Preference::LANGUAGES, $prefs['language']) ?></select>
+    </div>
+    <div class="field check-field">
+        <input id="notifications" type="checkbox" name="notifications" value="1" <?= $prefs['notifications'] ? 'checked' : '' ?> aria-describedby="notif-hint">
+        <label for="notifications"><?= e(t('Recevoir les notifications par e-mail')) ?></label>
+    </div>
+    <p class="hint" id="notif-hint"><?= e(t('Un e-mail vous prévient quand une autre personne change le statut d\'une location que vous avez saisie. Les e-mails de sécurité (mot de passe, adresse) sont toujours envoyés.')) ?></p>
+    <p class="hint"><?= e(t('Vos préférences sont enregistrées sur le serveur : vous les retrouvez sur tous vos navigateurs.')) ?></p>
+    <div class="actions"><button type="submit"><?= e(t('Enregistrer les préférences')) ?></button></div>
 </form>

@@ -13,6 +13,7 @@ class OrderController
         $params['du'] = date_param('du');
         $params['au'] = date_param('au');
         $params['mes'] = filter_param('mes', ['1']);
+        $params['retard'] = filter_param('retard', ['1']);
 
         $filters = $params;
         if ($params['mes'] === '1') {
@@ -32,7 +33,7 @@ class OrderController
             'pages'    => $pages,
             'params'   => $params,
             'filtered' => $params['q'] !== '' || $params['statut'] !== '' || $params['du'] !== ''
-                          || $params['au'] !== '' || $params['mes'] !== '',
+                          || $params['au'] !== '' || $params['mes'] !== '' || $params['retard'] !== '',
         ], 200, 'Locations');
     }
 
@@ -140,6 +141,7 @@ class OrderController
         }
 
         if (Order::changeStatus((int) $id, $order['status'], $to, (int) $user['id'])) {
+            $this->notifyOwner($order, $to, $user);
             flash('success', 'Succès : la location est maintenant « ' . Order::STATUSES[$to] . ' ».');
         } else {
             flash('error', 'Erreur : la location a été modifiée entre-temps. Vérifiez son statut.');
@@ -187,6 +189,31 @@ class OrderController
     }
 
     // --- Méthodes privées ---
+
+    /**
+     * Notification par e-mail à l'employé qui a saisi la location, quand QUELQU'UN D'AUTRE change son statut,
+     * seulement s'il a laissé les notifications activées dans ses préférences. Écrite dans SA langue.
+     */
+    private function notifyOwner(array $order, string $to, array $by): void
+    {
+        $ownerId = (int) $order['user_id'];
+        if ($ownerId === (int) $by['id']) {
+            return;
+        }
+        $prefs = Preference::get($ownerId);
+        $owner = User::find($ownerId);
+        if ($owner === null || !$prefs['notifications']) {
+            return;
+        }
+        $l = $prefs['language'];
+        Mailer::send($owner['email'], t('MadaLoca : location n° {n} modifiée', ['n' => (int) $order['id']], $l),
+            t('Bonjour {nom},', ['nom' => $owner['name']], $l) . "\n\n"
+            . t('{auteur} a changé le statut de votre location n° {n} ({client}) : {avant} → {apres}.', [
+                'auteur' => $by['name'], 'n' => (int) $order['id'], 'client' => $order['first_name'] . ' ' . $order['last_name'],
+                'avant' => t(Order::STATUSES[$order['status']], [], $l), 'apres' => t(Order::STATUSES[$to], [], $l),
+            ], $l) . "\n" . APP_URL . '/commandes/' . (int) $order['id'] . "\n\n"
+            . t('Vous recevez ce message car les notifications sont activées dans votre profil.', [], $l) . "\n");
+    }
 
     private function findOr404(int $id): ?array
     {

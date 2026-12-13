@@ -10,6 +10,21 @@ class Product
     public const MAX_PRICE = 10000000; // 10 millions d'Ariary par jour : au-delà, c'est une erreur de saisie
     public const MAX_STOCK = 999;
 
+    // Nombre d'exemplaires disponibles MAINTENANT, calculé par la base (expression réutilisée par la liste et
+    // par le tableau de bord : les deux affichent donc le même nombre). Sont indisponibles :
+    // - les exemplaires d'une location « en cours » (sortis, même si le retour est en retard),
+    // - ceux d'une location « réservée » dont la période contient aujourd'hui,
+    // - tout le stock d'un produit en maintenance.
+    // Le paramètre :today (date du jour) doit être lié par la requête qui utilise l'expression.
+    public const AVAILABLE_SQL = "(CASE WHEN p.status = 'maintenance' THEN 0 ELSE p.stock - COALESCE((
+            SELECT SUM(l.quantity) FROM order_lines l JOIN orders o ON o.id = l.order_id
+            WHERE l.product_id = p.id AND o.deleted_at IS NULL
+              AND (o.status = 'en_cours' OR (o.status = 'reservee' AND o.start_date <= :today AND o.end_date >= :today))
+        ), 0) END)";
+
+    /** Condition « stock bas » : un seuil est défini et le disponible est inférieur ou égal au seuil. */
+    public const LOW_STOCK_SQL = 'p.low_stock_threshold IS NOT NULL AND ' . self::AVAILABLE_SQL . ' <= p.low_stock_threshold';
+
     // Colonnes de tri autorisées (liste blanche)
     public const SORTS = [
         'nom'       => 'p.name',
@@ -43,11 +58,15 @@ class Product
             $where[] = 'p.status = :status';
             $params[':status'] = $f['etat'];
         }
+        if (($f['alerte'] ?? '') === 'stock_bas') {
+            $where[] = self::LOW_STOCK_SQL;
+        }
         $where = implode(' AND ', $where);
+        $params[':today'] = date('Y-m-d');
         $from = 'FROM products p JOIN categories c ON c.id = p.category_id';
 
         $count = db()->prepare("SELECT COUNT(*) $from WHERE $where");
-        $count->execute($params);
+        $count->execute(str_contains($where, ':today') ? $params : array_diff_key($params, [':today' => 1]));
         $total = (int) $count->fetchColumn();
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min(max(1, $page), $pages);
@@ -56,7 +75,7 @@ class Product
         $direction = $dir === 'desc' ? 'DESC' : 'ASC';
 
         $stmt = db()->prepare(
-            "SELECT p.*, c.name AS category_name $from WHERE $where
+            "SELECT p.*, c.name AS category_name, " . self::AVAILABLE_SQL . " AS available_now $from WHERE $where
              ORDER BY $column $direction, p.id ASC
              LIMIT :limit OFFSET :offset"
         );
@@ -94,7 +113,7 @@ class Product
     public static function validate(array $input, ?int $exceptId = null): array
     {
         $v = [];
-        foreach (['name', 'kind', 'category_id', 'plate', 'daily_price', 'stock', 'status'] as $field) {
+        foreach (['name', 'kind', 'category_id', 'plate', 'daily_price', 'stock', 'status', 'low_stock_threshold'] as $field) {
             $v[$field] = trim((string) ($input[$field] ?? ''));
         }
         $v['plate'] = strtoupper(preg_replace('/\s+/', ' ', $v['plate']));
@@ -139,6 +158,11 @@ class Product
             $errors['status'] = 'Choisissez un état dans la liste.';
         }
 
+        // Seuil d'alerte facultatif : vide = pas d'alerte
+        if ($v['low_stock_threshold'] !== '' && (!preg_match('/^\d{1,4}$/', $v['low_stock_threshold']) || (int) $v['low_stock_threshold'] > self::MAX_STOCK)) {
+            $errors['low_stock_threshold'] = 'Le seuil d\'alerte est un nombre entier entre 0 et ' . self::MAX_STOCK . ', ou vide pour ne pas avoir d\'alerte.';
+        }
+
         return [$v, $errors];
     }
 
@@ -148,14 +172,15 @@ class Product
             (int) $v['category_id'], $v['kind'], $v['name'],
             $v['plate'] === '' ? null : $v['plate'],
             (int) $v['daily_price'], (int) $v['stock'], $v['status'],
+            $v['low_stock_threshold'] === '' ? null : (int) $v['low_stock_threshold'],
         ];
     }
 
     public static function create(array $v): int
     {
         $stmt = db()->prepare(
-            'INSERT INTO products (category_id, kind, name, plate, daily_price, stock, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO products (category_id, kind, name, plate, daily_price, stock, status, low_stock_threshold)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute(self::params($v));
         return (int) db()->lastInsertId();
@@ -165,7 +190,7 @@ class Product
     {
         $stmt = db()->prepare(
             'UPDATE products
-             SET category_id = ?, kind = ?, name = ?, plate = ?, daily_price = ?, stock = ?, status = ?
+             SET category_id = ?, kind = ?, name = ?, plate = ?, daily_price = ?, stock = ?, status = ?, low_stock_threshold = ?
              WHERE id = ? AND deleted_at IS NULL'
         );
         $stmt->execute(array_merge(self::params($v), [$id]));
