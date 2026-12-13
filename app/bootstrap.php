@@ -31,6 +31,7 @@ spl_autoload_register(function (string $class): void {
     }
 });
 
+require __DIR__ . '/config/app.php';
 require __DIR__ . '/config/database.php';
 require __DIR__ . '/helpers.php';
 

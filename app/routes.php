@@ -14,6 +14,12 @@ Flight::route('GET /connexion',    [AuthController::class, 'showLogin']);
 Flight::route('POST /connexion',   [AuthController::class, 'login']);
 Flight::route('POST /deconnexion', [AuthController::class, 'logout']);
 
+// --- Mot de passe oublié (niveau 3) : accessible sans être connecté ---
+Flight::route('GET /mot-de-passe/oublie',           [PasswordController::class, 'showForgot']);
+Flight::route('POST /mot-de-passe/oublie',          [PasswordController::class, 'forgot']);
+Flight::route('GET /mot-de-passe/reinitialiser',    [PasswordController::class, 'showReset']);
+Flight::route('POST /mot-de-passe/reinitialiser',   [PasswordController::class, 'reset']);
+
 // --- Clients : utilisateur, gestionnaire et administrateur ---
 // L'ordre compte : les routes fixes avant celles qui contiennent @id.
 Flight::group('/clients', function ($router) {

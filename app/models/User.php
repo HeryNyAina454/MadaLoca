@@ -95,9 +95,33 @@ class User
         db()->prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?')->execute([$id]);
     }
 
+    /** Nouveau calcul du même mot de passe (algorithme plus récent) : ne ferme pas les sessions. */
     public static function updatePasswordHash(int $id, string $hash): void
     {
         db()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([$hash, $id]);
+    }
+
+    /** Vrai changement de mot de passe : les sessions ouvertes AVANT ce moment ne sont plus valables (voir Auth::user). */
+    public static function changePassword(int $id, string $hash): void
+    {
+        db()->prepare('UPDATE users SET password_hash = ?, password_changed_at = CURRENT_TIMESTAMP WHERE id = ?')
+            ->execute([$hash, $id]);
+    }
+
+    /** Règles d'un nouveau mot de passe (inscription, profil, réinitialisation) : [champ => message]. */
+    public static function newPasswordErrors(string $new, string $confirm, string $field = 'password', string $confirmField = 'password_confirm'): array
+    {
+        if (str_len($new) < self::PASSWORD_MIN_CHARS) {
+            return [$field => 'Le mot de passe doit contenir au moins ' . self::PASSWORD_MIN_CHARS
+                . ' caractères (une phrase de passe convient très bien).'];
+        }
+        if (strlen($new) > self::PASSWORD_MAX_BYTES) {
+            return [$field => 'Le mot de passe est trop long (' . self::PASSWORD_MAX_BYTES . ' octets au plus).'];
+        }
+        if ($new !== $confirm) {
+            return [$confirmField => 'La confirmation ne correspond pas au mot de passe.'];
+        }
+        return [];
     }
 
     // --- Profil (étape 7) ---

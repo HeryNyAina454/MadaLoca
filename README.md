@@ -23,3 +23,11 @@
 - Créer la base de données: `php database/init.php`
 - Lancer le serveur: `php -S localhost:8000 -t public`
 - Ouvrir le lien http://localhost:8000/
+
+## Comptes de démonstration
+
+| Rôle | E-mail | Mot de passe |
+|---|---|---|
+| Administrateur | `admin@madaloca.test` | `admin123` |
+| Gestionnaire | `gerant@madaloca.test` | `gerant123` |
+| Utilisateur (employé) | `employe@madaloca.test` | `employe123` |
