@@ -16,6 +16,7 @@
     </div>
     <div class="actions">
         <button type="submit">Se connecter</button>
+        <a href="/mot-de-passe/oublie">Mot de passe oublié ?</a>
         <a href="/inscription">Créer un compte</a>
     </div>
 </form>

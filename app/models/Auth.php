@@ -49,6 +49,15 @@ class Auth
             return self::$user = null;
         }
 
+        // Mot de passe changé (réinitialisation, profil) après l'ouverture de cette session :
+        // quelqu'un qui aurait volé l'ancien mot de passe ou la session est déconnecté.
+        // On compare la date du dernier changement à celle connue au moment de la connexion.
+        if (($user['password_changed_at'] ?? '') !== ($_SESSION['password_changed_at'] ?? '')) {
+            self::logout();
+            flash('error', 'Erreur : votre mot de passe a été changé, veuillez vous reconnecter.');
+            return self::$user = null;
+        }
+
         $_SESSION['last_activity'] = $now;
         return self::$user = $user;
     }
@@ -71,6 +80,7 @@ class Auth
         $_SESSION['user_id'] = (int) $user['id'];
         $_SESSION['login_at'] = time();
         $_SESSION['last_activity'] = time();
+        $_SESSION['password_changed_at'] = $user['password_changed_at'] ?? '';
         self::$loaded = false;
         self::$user = null;
     }

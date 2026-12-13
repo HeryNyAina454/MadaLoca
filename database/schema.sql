@@ -4,6 +4,8 @@
 -- que pour l'exécution du script. La connexion PDO de l'application doit aussi l'activer.
 PRAGMA foreign_keys = ON;
 
+DROP TABLE IF EXISTS password_reset_requests;
+DROP TABLE IF EXISTS password_resets;
 DROP TABLE IF EXISTS order_lines;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS products;
@@ -22,6 +24,7 @@ CREATE TABLE users (
     is_active     INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     failed_logins INTEGER NOT NULL DEFAULT 0,   -- échecs de connexion consécutifs
     locked_until  TEXT,                         -- compte bloqué jusqu'à cette date (UTC)
+    password_changed_at TEXT,                   -- dernier changement de mot de passe (UTC) : les sessions plus anciennes sont fermées
     created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -115,3 +118,28 @@ CREATE TABLE order_lines (
 );
 CREATE INDEX ix_order_lines_order   ON order_lines (order_id);
 CREATE INDEX ix_order_lines_product ON order_lines (product_id);
+
+-- Niveau 3 : mot de passe oublié.
+-- Le jeton envoyé par e-mail n'est JAMAIS stocké en clair : on garde son empreinte SHA-256.
+-- Une fuite de la base ne donne donc aucun lien de réinitialisation utilisable.
+-- Un jeton vaut pour une seule utilisation (used_at) et expire (expires_at, en UTC).
+CREATE TABLE password_resets (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    token_hash  TEXT    NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+    expires_at  TEXT    NOT NULL,
+    used_at     TEXT,
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX ix_password_resets_user ON password_resets (user_id);
+
+-- Toutes les demandes de réinitialisation, que l'adresse existe ou non.
+-- Sert uniquement à limiter le nombre de demandes (par adresse et par adresse IP).
+CREATE TABLE password_reset_requests (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    email      TEXT NOT NULL,
+    ip         TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX ix_reset_requests_email ON password_reset_requests (email, created_at);
+CREATE INDEX ix_reset_requests_ip    ON password_reset_requests (ip, created_at);

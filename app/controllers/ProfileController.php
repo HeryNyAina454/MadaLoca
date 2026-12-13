@@ -53,8 +53,11 @@ class ProfileController
             $this->render(['name' => $user['name'], 'email' => $user['email']], [], $errors, 422);
             return;
         }
-        User::updatePasswordHash((int) $user['id'], Auth::hash($new));
+        User::changePassword((int) $user['id'], Auth::hash($new));
         session_regenerate_id(true); // nouvel identifiant de session après un changement sensible
+        // Les AUTRES sessions de ce compte (autre navigateur, autre poste) sont fermées par Auth::user() ;
+        // celle-ci reste ouverte : elle retient la nouvelle date de changement.
+        $_SESSION['password_changed_at'] = User::find((int) $user['id'])['password_changed_at'] ?? '';
         flash('success', 'Succès : votre mot de passe a été changé.');
         Flight::redirect('/profil', 303);
     }
