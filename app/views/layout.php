@@ -60,6 +60,12 @@ $nav = function (string $href, string $label) use ($path): string {
             </ol>
         </nav>
     <?php endif; ?>
+    <?php if ($user && $user['email_verified_at'] === null && !str_starts_with($path, '/verification-email')): ?>
+        <div class="flash flash-info" role="status">
+            <div>Votre adresse e-mail n'est pas encore vérifiée : l'accès aux clients, véhicules et locations est bloqué.
+            <a href="/verification-email">Confirmer mon adresse</a></div>
+        </div>
+    <?php endif; ?>
     <?php foreach ($flashes as $f): ?>
         <div class="flash flash-<?= e($f['type']) ?>" role="<?= $f['type'] === 'error' ? 'alert' : 'status' ?>">
             <?= e($f['message']) ?>

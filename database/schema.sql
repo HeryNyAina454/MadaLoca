@@ -4,6 +4,7 @@
 -- que pour l'exécution du script. La connexion PDO de l'application doit aussi l'activer.
 PRAGMA foreign_keys = ON;
 
+DROP TABLE IF EXISTS email_verifications;
 DROP TABLE IF EXISTS password_reset_requests;
 DROP TABLE IF EXISTS password_resets;
 DROP TABLE IF EXISTS order_lines;
@@ -25,6 +26,7 @@ CREATE TABLE users (
     failed_logins INTEGER NOT NULL DEFAULT 0,   -- échecs de connexion consécutifs
     locked_until  TEXT,                         -- compte bloqué jusqu'à cette date (UTC)
     password_changed_at TEXT,                   -- dernier changement de mot de passe (UTC) : les sessions plus anciennes sont fermées
+    email_verified_at   TEXT,                   -- NULL tant que l'adresse n'est pas vérifiée (accès limité)
     created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -143,3 +145,20 @@ CREATE TABLE password_reset_requests (
 );
 CREATE INDEX ix_reset_requests_email ON password_reset_requests (email, created_at);
 CREATE INDEX ix_reset_requests_ip    ON password_reset_requests (ip, created_at);
+
+-- Niveau 3 : vérification de l'adresse e-mail.
+-- kind = 'inscription' : vérifier l'adresse donnée à l'inscription (email = adresse actuelle du compte) ;
+-- kind = 'changement'  : nouvelle adresse demandée depuis le profil. users.email n'est remplacé
+--                        qu'au clic sur le lien : l'ancienne adresse reste valable jusque-là.
+-- Comme pour les mots de passe oubliés, seule l'empreinte SHA-256 du jeton est stockée.
+CREATE TABLE email_verifications (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    kind        TEXT    NOT NULL CHECK (kind IN ('inscription', 'changement')),
+    email       TEXT    NOT NULL,           -- adresse à vérifier (celle qui reçoit le lien)
+    token_hash  TEXT    NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+    expires_at  TEXT    NOT NULL,
+    used_at     TEXT,                       -- utilisé, ou annulé / remplacé par un lien plus récent
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX ix_email_verifications_user ON email_verifications (user_id, kind);

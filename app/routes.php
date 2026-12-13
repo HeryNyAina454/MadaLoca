@@ -3,6 +3,8 @@
 // Tout ce qui n'est pas listé ici est refusé.
 $connected = new AuthMiddleware(['utilisateur', 'gestionnaire', 'administrateur']);
 $managers  = new AuthMiddleware(['gestionnaire', 'administrateur']);
+// Connecté, même si l'adresse e-mail n'est pas encore vérifiée (profil, renvoi du lien)
+$unverified = new AuthMiddleware(['utilisateur', 'gestionnaire', 'administrateur'], false);
 
 // --- Pages publiques (visiteur) ---
 Flight::route('GET /', function () {
@@ -19,6 +21,15 @@ Flight::route('GET /mot-de-passe/oublie',           [PasswordController::class, 
 Flight::route('POST /mot-de-passe/oublie',          [PasswordController::class, 'forgot']);
 Flight::route('GET /mot-de-passe/reinitialiser',    [PasswordController::class, 'showReset']);
 Flight::route('POST /mot-de-passe/reinitialiser',   [PasswordController::class, 'reset']);
+
+// --- Vérification de l'adresse e-mail (niveau 3) ---
+// Le lien reçu par e-mail fonctionne sans être connecté : c'est le jeton qui prouve la possession de l'adresse.
+Flight::route('GET /verification-email/confirmer',  [VerificationController::class, 'showConfirm']);
+Flight::route('POST /verification-email/confirmer', [VerificationController::class, 'confirm']);
+Flight::group('/verification-email', function ($router) {
+    $router->get('',           [VerificationController::class, 'notice']);
+    $router->post('/renvoyer', [VerificationController::class, 'resend']);
+}, [$unverified]);
 
 // --- Clients : utilisateur, gestionnaire et administrateur ---
 // L'ordre compte : les routes fixes avant celles qui contiennent @id.
@@ -92,8 +103,10 @@ Flight::group('/admin/supprimes', function ($router) {
 Flight::route('GET /tableau-de-bord', [DashboardController::class, 'index'])->addMiddleware($managers);
 
 // --- Profil : tout utilisateur connecté, pour son propre compte uniquement (aucun identifiant dans l'adresse) ---
+// Accessible avant la vérification de l'adresse : on doit pouvoir corriger une adresse mal saisie.
 Flight::group('/profil', function ($router) {
     $router->get('',               [ProfileController::class, 'show']);
     $router->post('',              [ProfileController::class, 'update']);
     $router->post('/mot-de-passe', [ProfileController::class, 'password']);
-}, [$connected]);
+    $router->post('/email/annuler', [ProfileController::class, 'cancelEmailChange']);
+}, [$unverified]);

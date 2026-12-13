@@ -115,9 +115,11 @@ class PasswordReset
             }
             $pdo->prepare('UPDATE password_resets SET used_at = CURRENT_TIMESTAMP WHERE user_id = ? AND used_at IS NULL')
                 ->execute([(int) $reset['user_id']]);
+            // Avoir ouvert le lien reçu prouve que l'adresse appartient à l'utilisateur : elle devient vérifiée.
             $pdo->prepare(
                 'UPDATE users SET password_hash = ?, password_changed_at = CURRENT_TIMESTAMP,
-                                  failed_logins = 0, locked_until = NULL
+                                  failed_logins = 0, locked_until = NULL,
+                                  email_verified_at = COALESCE(email_verified_at, CURRENT_TIMESTAMP)
                  WHERE id = ?'
             )->execute([$passwordHash, (int) $reset['user_id']]);
             $pdo->commit();

@@ -194,3 +194,13 @@ details summary { cursor: pointer; min-height: var(--target); display: flex; ali
   table.stack td::before { content: attr(data-label); font-weight: 600; color: var(--muted); text-align: left; }
   table.stack td.row-link, table.stack td.row-actions { justify-content: flex-start; }
 }
+
+/* Niveau 3 : messages d'information, pastilles d'état, formulaire en ligne */
+.flash-info { background: #eff6ff; border-color: var(--brand); color: var(--ink); }
+.flash-info::before { content: "i"; background: var(--brand); }
+.badge-ok { color: var(--ok); border-color: var(--ok); background: #f0fdf4; }
+.badge-warn { color: var(--accent-ink); border-color: var(--accent-ink); background: #fffbeb; }
+.inline-form { display: inline; }
+.btn-link { background: none; border: none; color: var(--brand); text-decoration: underline; padding: 0; min-height: var(--target); cursor: pointer; font: inherit; font-weight: 600; }
+.btn-link:hover { background: none; border: none; color: #1e40af; }
+

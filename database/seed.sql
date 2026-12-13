@@ -10,6 +10,9 @@ INSERT INTO users (name, email, password_hash, role) VALUES
  ('Hanitra Rasoa',           'gerant@madaloca.test',  '$2y$10$TE6HRy0hWEHsqfQQYhpNi.uoAhR7EkvYdOAf2yuQ79j9LD4R2GSz6', 'gestionnaire'),
  ('Tojo Rakoto',             'employe@madaloca.test', '$2y$10$quypK/OX5wYocMgrT8hE4enSt.gw6eIE4vXq/n0OO5FmvK9k/R5z2', 'utilisateur');
 
+-- Les comptes de démonstration ont une adresse déjà vérifiée (niveau 3)
+UPDATE users SET email_verified_at = created_at;
+
 INSERT INTO categories (name, description) VALUES
  ('Citadine', 'Petites voitures économiques pour la ville'),
  ('4x4',      'Véhicules tout-terrain pour les routes difficiles'),
