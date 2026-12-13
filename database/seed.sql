@@ -57,6 +57,7 @@ INSERT INTO orders (customer_id, user_id, start_date, end_date, status, created_
  (8, 3, '2026-12-20', '2026-12-21', 'brouillon', '2026-12-08 10:00:00');
 
 INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES
+ (4, 10, 2, 10000),   -- 2 sièges bébé sortis avec la location en cours n° 4 (alerte de stock bas de démonstration)
  (1, 1, 1, 120000),
  (1, 10, 1, 10000),
  (2, 4, 1, 250000),
@@ -100,4 +101,9 @@ FROM orders WHERE status = 'rendue';
 INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
 SELECT id, 'brouillon', 'annulee', 2, datetime(created_at, '+2 days')
 FROM orders WHERE status = 'annulee';
+
+-- Seuils d'alerte « stock bas » (niveau 3, partie 2) : options seulement ; un véhicule seul n'a pas de seuil.
+-- Chauffeur : alerte quand plus aucun n'est libre ; siège bébé et GPS : alerte quand il en reste 1 ou moins.
+UPDATE products SET low_stock_threshold = 0 WHERE name = 'Chauffeur';
+UPDATE products SET low_stock_threshold = 1 WHERE name IN ('Siège bébé', 'GPS');
 

@@ -74,6 +74,9 @@ CREATE TABLE products (
     stock       INTEGER NOT NULL DEFAULT 1 CHECK (stock >= 0),
     status      TEXT    NOT NULL DEFAULT 'disponible'
                 CHECK (status IN ('disponible', 'maintenance')),
+    -- Niveau 3 : seuil d'alerte « stock bas », propre à chaque produit. NULL = pas d'alerte (cas d'un véhicule seul).
+    -- Alerte quand le nombre d'exemplaires disponibles MAINTENANT est inférieur ou égal au seuil.
+    low_stock_threshold INTEGER CHECK (low_stock_threshold IS NULL OR low_stock_threshold >= 0),
     created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at  TEXT,
     CHECK ((kind = 'vehicule' AND plate IS NOT NULL) OR (kind = 'option' AND plate IS NULL)),
