@@ -16,6 +16,9 @@ Flight::route('GET /connexion',    [AuthController::class, 'showLogin']);
 Flight::route('POST /connexion',   [AuthController::class, 'login']);
 Flight::route('POST /deconnexion', [AuthController::class, 'logout']);
 
+// --- Langue de l'interface (niveau 3, partie 2) : visiteur (session) ou connecté (préférences en base) ---
+Flight::route('POST /langue', [ProfileController::class, 'language']);
+
 // --- Mot de passe oublié (niveau 3) : accessible sans être connecté ---
 Flight::route('GET /mot-de-passe/oublie',           [PasswordController::class, 'showForgot']);
 Flight::route('POST /mot-de-passe/oublie',          [PasswordController::class, 'forgot']);
@@ -123,4 +126,5 @@ Flight::group('/profil', function ($router) {
     $router->post('',              [ProfileController::class, 'update']);
     $router->post('/mot-de-passe', [ProfileController::class, 'password']);
     $router->post('/email/annuler', [ProfileController::class, 'cancelEmailChange']);
+    $router->post('/preferences',   [ProfileController::class, 'preferences']);
 }, [$unverified]);

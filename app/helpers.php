@@ -246,7 +246,25 @@ function once_consume(): bool
         return false;
     }
     unset($_SESSION['once'][$token]);
+    $_SESSION['once_current'] = $token;
     return true;
+}
+
+/**
+ * Niveau 3, partie 2 : après une création réussie, on retient l'adresse de l'élément créé pour ce jeton.
+ * Si le même formulaire revient (nouvel essai après une coupure réseau : la première requête était arrivée
+ * mais la réponse s'est perdue), on renvoie vers l'élément déjà créé au lieu d'en créer un second.
+ */
+function once_done(string $url): void
+{
+    $token = $_SESSION['once_current'] ?? null;
+    if (is_string($token)) {
+        $_SESSION['once_done'][$token] = $url;
+        if (count($_SESSION['once_done']) > 30) {
+            $_SESSION['once_done'] = array_slice($_SESSION['once_done'], -30, null, true);
+        }
+    }
+    unset($_SESSION['once_current']);
 }
 
 /** À appeler au début d'une action de création : redirige vers $redirect si c'est un double envoi. */
@@ -254,6 +272,13 @@ function once_or_redirect(string $redirect): bool
 {
     if (once_consume()) {
         return true;
+    }
+    $token = (string) (Flight::request()->data['_once'] ?? '');
+    $done = $token !== '' ? ($_SESSION['once_done'][$token] ?? null) : null;
+    if (is_string($done)) {
+        flash('success', 'Succès : cet enregistrement avait déjà été reçu. Aucun doublon n\'a été créé.');
+        Flight::redirect($done, 303);
+        return false;
     }
     flash('error', 'Erreur : ce formulaire a déjà été envoyé. Vérifiez la liste avant de recommencer.');
     Flight::redirect($redirect, 303);
@@ -285,3 +310,38 @@ function remembered_list(string $key, string $default): string
     $url = $_SESSION[$key] ?? $default;
     return (is_string($url) && str_starts_with($url, $default)) ? $url : $default;
 }
+
+// --- Langue de l'interface (niveau 3, partie 2) ---
+// Organisation : le texte français sert de clé (principe de gettext). Chaque autre langue a un fichier
+// app/lang/<code>.php qui retourne un tableau « texte français => traduction ». Un texte non traduit
+// s'affiche en français : l'interface n'affiche jamais une clé technique.
+
+/** Langue courante : celle des préférences si l'on est connecté, sinon celle choisie en visiteur (session). */
+function lang(): string
+{
+    $user = Auth::user();
+    if ($user !== null) {
+        return Preference::get((int) $user['id'])['language'];
+    }
+    $l = $_SESSION['lang'] ?? 'fr';
+    return isset(Preference::LANGUAGES[$l]) ? $l : 'fr';
+}
+
+/** Traduit un texte français dans la langue courante (ou $lang) ; {n}, {nom}… sont remplacés par $vars. */
+function t(string $text, array $vars = [], ?string $lang = null): string
+{
+    static $dicts = [];
+    $lang = $lang ?? lang();
+    if ($lang !== 'fr') {
+        if (!isset($dicts[$lang])) {
+            $file = __DIR__ . '/lang/' . basename($lang) . '.php';
+            $dicts[$lang] = is_file($file) ? require $file : [];
+        }
+        $text = $dicts[$lang][$text] ?? $text;
+    }
+    foreach ($vars as $k => $v) {
+        $text = str_replace('{' . $k . '}', (string) $v, $text);
+    }
+    return $text;
+}
+

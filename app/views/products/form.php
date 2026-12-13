@@ -50,6 +50,13 @@
         </select>
         <?= field_error($errors, 'status') ?>
     </div>
+    <div class="field">
+        <label for="low_stock_threshold">Seuil d'alerte « stock bas » (facultatif)</label>
+        <input id="low_stock_threshold" data-msg="Le seuil est un nombre entier entre 0 et 999, ou vide." name="low_stock_threshold" type="number" inputmode="numeric" min="0" max="<?= Product::MAX_STOCK ?>" step="1"
+               value="<?= e($values['low_stock_threshold'] ?? '') ?>" aria-describedby="seuil-aide" <?= invalid_attr($errors, 'low_stock_threshold') ?>>
+        <?= field_error($errors, 'low_stock_threshold') ?>
+        <p class="hint" id="seuil-aide">Le tableau de bord affiche une alerte quand le nombre d'exemplaires disponibles maintenant est inférieur ou égal à ce seuil. Laisser vide pour ne pas suivre ce produit (cas d'un véhicule).</p>
+    </div>
     <p class="hint">Les champs marqués d'un * sont obligatoires.</p>
     <div class="actions">
         <button type="submit"><?= e($submit) ?></button>

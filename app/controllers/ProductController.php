@@ -11,6 +11,7 @@ class ProductController
         $params['categorie'] = filter_param('categorie', array_keys($categories));
         $params['type'] = filter_param('type', array_keys(Product::KINDS));
         $params['etat'] = filter_param('etat', array_keys(Product::STATUSES));
+        $params['alerte'] = filter_param('alerte', ['stock_bas']);
 
         [$products, $total, $page, $pages] = Product::search($params, $params['tri'], $params['ordre'], $params['page']);
 
@@ -24,7 +25,7 @@ class ProductController
             'pages'      => $pages,
             'params'     => $params,
             'categories' => $categories,
-            'filtered'   => $params['q'] !== '' || $params['categorie'] !== '' || $params['type'] !== '' || $params['etat'] !== '',
+            'filtered'   => $params['q'] !== '' || $params['categorie'] !== '' || $params['type'] !== '' || $params['etat'] !== '' || $params['alerte'] !== '',
             'canEdit'    => self::canEdit(),
         ], 200, 'Produits');
     }
@@ -68,6 +69,7 @@ class ProductController
             }
             if ($errors === []) {
                 flash('success', 'Succès : le produit a été créé.');
+                once_done('/produits/' . $id);
                 Flight::redirect('/produits/' . $id, 303);
                 return;
             }

@@ -35,7 +35,7 @@ class DashboardController
             'today'    => Dashboard::countAndSum($todayFilters),
             'revenue'  => Dashboard::countAndSum($periodFilters),
             'pending'  => Dashboard::countAndSum($pendingFilters),
-            'late'     => Dashboard::lateReturns(),
+            'alerts'   => Dashboard::alerts(),
             'series'   => $series,
             'byMonth'  => $byMonth,
             // Liens vers la liste filtrée : elle doit afficher les mêmes nombres
