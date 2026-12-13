@@ -164,11 +164,6 @@ CREATE TABLE email_verifications (
 );
 CREATE INDEX ix_email_verifications_user ON email_verifications (user_id, kind);
 
--- Niveau 3 : journal des actions sensibles (consulté par l'administrateur dans /admin/journal).
--- user_id     : auteur de l'action (NULL pour un visiteur, ex. connexion échouée)
--- target_type : type de l'élément visé (utilisateur, client, produit, categorie, location) et target_id son identifiant
--- details     : texte lisible SANS aucun secret (jamais de mot de passe, de jeton ni d'empreinte)
--- Le journal n'est jamais modifié ni effacé par l'application (ajout seulement).
 CREATE TABLE audit_logs (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER REFERENCES users (id) ON DELETE RESTRICT,
