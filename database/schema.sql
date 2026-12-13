@@ -164,7 +164,6 @@ CREATE TABLE email_verifications (
 );
 CREATE INDEX ix_email_verifications_user ON email_verifications (user_id, kind);
 
-
 CREATE TABLE audit_logs (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER REFERENCES users (id) ON DELETE RESTRICT,
