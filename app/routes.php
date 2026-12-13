@@ -99,6 +99,13 @@ Flight::group('/admin/supprimes', function ($router) {
     $router->post('/@type:clients|produits|categories|commandes/@id:[0-9]+', [AdminController::class, 'purge']);
 }, [$admins]);
 
+// --- Administration des comptes et journal des actions (niveau 3) : administrateur seulement ---
+Flight::group('/admin', function ($router) {
+    $router->get('/utilisateurs',                    [UserAdminController::class, 'index']);
+    $router->post('/utilisateurs/@id:[0-9]+/role',   [UserAdminController::class, 'role']);
+    $router->get('/journal',                         [AuditController::class, 'index']);
+}, [$admins]);
+
 // --- Tableau de bord : gestionnaire et administrateur ---
 Flight::route('GET /tableau-de-bord', [DashboardController::class, 'index'])->addMiddleware($managers);
 

@@ -203,4 +203,5 @@ details summary { cursor: pointer; min-height: var(--target); display: flex; ali
 .inline-form { display: inline; }
 .btn-link { background: none; border: none; color: var(--brand); text-decoration: underline; padding: 0; min-height: var(--target); cursor: pointer; font: inherit; font-weight: 600; }
 .btn-link:hover { background: none; border: none; color: #1e40af; }
-
+.role-form { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+.nowrap { white-space: nowrap; }

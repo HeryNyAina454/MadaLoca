@@ -103,6 +103,7 @@ class CategoryController
             flash('error', 'Erreur : des produits sont encore rangés dans cette catégorie. Elle ne peut pas être supprimée.');
         } else {
             Category::softDelete((int) $id);
+            AuditLog::record('suppression_logique', 'categorie', (int) $id, $category['name']);
             flash('success', 'Succès : la catégorie a été supprimée.');
         }
         Flight::redirect('/categories', 303);

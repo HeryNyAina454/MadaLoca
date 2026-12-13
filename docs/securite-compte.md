@@ -95,3 +95,46 @@ réussie vérifie aussi l'adresse (le lien a été reçu à cette adresse).
 ### Sources
 
 - OWASP, *Authentication Cheat Sheet* (identifiants et adresses e-mail) : https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+
+## 3. Journal des actions sensibles
+
+Table `audit_logs` : auteur (`user_id`, vide pour un visiteur), action, élément visé (`target_type`, `target_id`),
+détails lisibles, adresse IP, date (UTC). L'application **ajoute** des lignes mais n'en modifie ni n'en efface jamais.
+
+Écran `/admin/journal` (administrateur seulement, 403 pour les autres rôles) : 20 lignes par page, filtres par action,
+par utilisateur (auteur **ou** compte visé, pour retrouver les connexions échouées sur un compte) et par période.
+
+Écran `/admin/utilisateurs` (administrateur seulement) : liste des comptes et **changement de rôle**. Un administrateur
+ne peut pas changer son propre rôle (il ne peut donc pas retirer le dernier administrateur par erreur).
+
+### Actions journalisées
+
+| Action | Raison de la journaliser |
+|---|---|
+| Connexion échouée | Repérer une attaque par essais de mots de passe (beaucoup d'échecs sur un compte, ou sur beaucoup de comptes depuis une même IP). La vraie raison (compte inconnu, mot de passe faux, compte bloqué) est notée ici alors que l'écran affiche un message unique. |
+| Compte bloqué | Savoir quand le blocage automatique s'est déclenché et pour quel compte. |
+| Connexion réussie | Une connexion réussie juste après de nombreux échecs indique un mot de passe probablement deviné. |
+| Inscription | Savoir quand et d'où un compte a été créé. |
+| Mot de passe oublié : demande | Repérer les demandes en série visant un compte ou des adresses inconnues. |
+| Mot de passe réinitialisé, modifié | Changement d'un moyen d'accès au compte : à pouvoir vérifier en cas de piratage. |
+| Adresse e-mail vérifiée, modifiée (ancienne → nouvelle) | L'adresse sert à récupérer le compte : la changer est une prise de contrôle possible. |
+| Rôle modifié (ancien → nouveau) | Un changement de droits doit toujours pouvoir être attribué à quelqu'un. |
+| Suppression logique et définitive | Retrouver qui a supprimé quoi (une suppression définitive ne peut pas être annulée : le journal garde le libellé de l'élément). |
+| Accès refusé (403) | Une suite de refus indique quelqu'un qui teste des adresses ou des actions interdites. |
+
+### Ce qui n'est jamais écrit
+
+- Ni mot de passe (même faux), ni jeton, ni empreinte de mot de passe.
+- À une connexion échouée, l'adresse saisie n'est gardée **que si elle a la forme d'une adresse e-mail** : un mot de passe
+  tapé par erreur dans le champ e-mail n'est donc pas recopié.
+- `AuditLog::clean()` masque en dernier recours toute longue suite hexadécimale (jeton) et toute empreinte `$2y$` ou `$argon2id$`.
+
+### Points ouverts
+
+- Le journal grossit sans limite : il faudrait une durée de conservation (par exemple 1 an) et un archivage.
+- L'adresse IP est celle vue par PHP : derrière un proxy, ce serait celle du proxy.
+
+### Sources
+
+- OWASP, *Logging Cheat Sheet* (quoi journaliser, données à exclure) : https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+- OWASP Top 10 2021, A09 *Security Logging and Monitoring Failures* : https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/

@@ -78,12 +78,15 @@ class VerificationController
             return;
         }
         if ($row['kind'] === 'changement') {
+            AuditLog::record('email_modifie', 'utilisateur', (int) $row['user_id'],
+                $row['current_email'] . ' → ' . $row['email'], (int) $row['user_id']);
             // L'ancienne adresse est prévenue : si ce n'était pas le titulaire du compte, il le saura
             Mailer::send($row['current_email'], 'MadaLoca : adresse e-mail modifiée',
                 "Bonjour {$row['name']},\n\nL'adresse e-mail de votre compte MadaLoca est désormais {$row['email']}.\n"
                 . "Si vous n'êtes pas à l'origine de ce changement, contactez immédiatement l'administrateur.\n");
             flash('success', 'Succès : votre adresse e-mail est maintenant ' . $row['email'] . '. Utilisez-la pour vous connecter.');
         } else {
+            AuditLog::record('email_verifie', 'utilisateur', (int) $row['user_id'], $row['email'], (int) $row['user_id']);
             flash('success', 'Succès : votre adresse e-mail est confirmée. Toutes les fonctions de votre compte sont disponibles.');
         }
         Flight::redirect(Auth::check() ? '/profil' : '/connexion', 303);

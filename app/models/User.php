@@ -186,4 +186,53 @@ class User
         }
         return [$new, $errors];
     }
+
+    // --- Administration des comptes (niveau 3) ---
+
+    public const ADMIN_PER_PAGE = 20;
+
+    /** Liste paginée des comptes, filtrée par texte (nom ou e-mail) et par rôle. */
+    public static function search(array $f, int $page): array
+    {
+        $where = [];
+        $args = [];
+        if ($f['q'] !== '') {
+            $where[] = "(name LIKE :q ESCAPE '\\' OR email LIKE :q ESCAPE '\\')";
+            $args[':q'] = like_pattern($f['q']);
+        }
+        if ($f['role'] !== '') {
+            $where[] = 'role = :role';
+            $args[':role'] = $f['role'];
+        }
+        $sqlWhere = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+        $count = db()->prepare("SELECT COUNT(*) FROM users $sqlWhere");
+        $count->execute($args);
+        $total = (int) $count->fetchColumn();
+        $pages = max(1, (int) ceil($total / self::ADMIN_PER_PAGE));
+        $page = min($page, $pages);
+
+        $stmt = db()->prepare(
+            "SELECT id, name, email, role, is_active, email_verified_at, locked_until, created_at
+             FROM users $sqlWhere ORDER BY name LIMIT :limit OFFSET :offset"
+        );
+        foreach ($args as $k => $v) {
+            $stmt->bindValue($k, $v);
+        }
+        $stmt->bindValue(':limit', self::ADMIN_PER_PAGE, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', ($page - 1) * self::ADMIN_PER_PAGE, PDO::PARAM_INT);
+        $stmt->execute();
+        return [$stmt->fetchAll(), $total, $page, $pages];
+    }
+
+    /** Tous les comptes pour une liste déroulante : [['id' => .., 'label' => ..], ...]. */
+    public static function options(): array
+    {
+        return db()->query("SELECT id, name || ' (' || email || ')' AS label FROM users ORDER BY name")->fetchAll();
+    }
+
+    /** Le rôle n'est modifié QUE par cette méthode, appelée depuis l'écran réservé à l'administrateur. */
+    public static function changeRole(int $id, string $role): void
+    {
+        db()->prepare('UPDATE users SET role = ? WHERE id = ?')->execute([$role, $id]);
+    }
 }

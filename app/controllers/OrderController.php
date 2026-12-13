@@ -179,6 +179,8 @@ class OrderController
             return;
         }
         Order::softDelete((int) $id);
+        AuditLog::record('suppression_logique', 'location', (int) $id,
+            'Location n° ' . (int) $id . ' de ' . $order['first_name'] . ' ' . $order['last_name'] . ' (' . Order::STATUSES[$order['status']] . ', ' . ariary($order['total']) . ')');
         flash('success', 'Succès : la location n° ' . (int) $id . ' a été supprimée.');
         Flight::redirect($_SESSION['commandes_list_url'] ?? self::LIST_PATH, 303);
     }

@@ -71,6 +71,8 @@ Flight::map('error', function (Throwable $e) {
     }
 
     if ($e instanceof AccessDenied) {
+        AuditLog::record('acces_refuse', null, null,
+            ($_SERVER['REQUEST_METHOD'] ?? 'GET') . ' ' . parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
         http_response_code(403);
         page('error', [
             'heading' => 'Erreur 403 : accès refusé',
