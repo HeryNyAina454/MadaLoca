@@ -22,7 +22,7 @@ class AdminController
             'heading'     => 'Supprimer définitivement ?',
             'what'        => $label . ' : ' . $item['label'],
             'consequence' => $type === 'commandes'
-                ? 'La location et toutes ses lignes seront effacées de la base de données.'
+                ? 'La location, toutes ses lignes et l\'historique de ses statuts seront effacés de la base de données (la suppression reste inscrite au journal).'
                 : 'L\'élément sera effacé de la base de données.',
             'blocked'     => Trash::blocker($type, (int) $id),
             'action'      => "/admin/supprimes/$type/$id",

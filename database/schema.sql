@@ -8,6 +8,7 @@ DROP TABLE IF EXISTS audit_logs;
 DROP TABLE IF EXISTS email_verifications;
 DROP TABLE IF EXISTS password_reset_requests;
 DROP TABLE IF EXISTS password_resets;
+DROP TABLE IF EXISTS order_status_history;
 DROP TABLE IF EXISTS order_lines;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS products;
@@ -183,3 +184,18 @@ CREATE INDEX ix_audit_logs_date   ON audit_logs (created_at);
 CREATE INDEX ix_audit_logs_action ON audit_logs (action, created_at);
 CREATE INDEX ix_audit_logs_user   ON audit_logs (user_id, created_at);
 CREATE INDEX ix_audit_logs_target ON audit_logs (target_type, target_id);
+
+-- Niveau 3 : historique des changements de statut d'une location.
+-- Une ligne à la création (old_status NULL -> 'brouillon') puis une ligne par changement,
+-- écrite dans la MÊME transaction que la mise à jour de orders.status (Order::create, Order::changeStatus).
+-- user_id : la personne qui a fait le changement (pas forcément celle qui a saisi la location).
+CREATE TABLE order_status_history (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id    INTEGER NOT NULL REFERENCES orders (id) ON DELETE RESTRICT,
+    old_status  TEXT    CHECK (old_status IS NULL OR old_status IN ('brouillon', 'reservee', 'en_cours', 'rendue', 'annulee')),
+    new_status  TEXT    NOT NULL CHECK (new_status IN ('brouillon', 'reservee', 'en_cours', 'rendue', 'annulee')),
+    user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (old_status IS NULL OR old_status <> new_status)
+);
+CREATE INDEX ix_order_status_history_order ON order_status_history (order_id, created_at);

@@ -89,6 +89,7 @@ class Trash
             if ($type === 'commandes') {
                 // Cascade volontaire : une ligne de location n'a pas de sens sans sa location
                 $pdo->prepare('DELETE FROM order_lines WHERE order_id = ?')->execute([$id]);
+                $pdo->prepare('DELETE FROM order_status_history WHERE order_id = ?')->execute([$id]);
             }
             $stmt = $pdo->prepare("DELETE FROM $table WHERE id = ? AND deleted_at IS NOT NULL");
             $stmt->execute([$id]);

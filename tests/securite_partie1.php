@@ -346,6 +346,54 @@ foreach ([$newPass, $pass, 'admin123', 'gerant123', 'employe123'] as $pw) {
 check('Aucun mot de passe, jeton ni empreinte dans le journal', $leak === 0);
 
 // =====================================================================
+section('Étape 4 : historique des statuts des locations');
+// =====================================================================
+
+$history = fn (int $id) => $pdo->query("SELECT old_status, new_status, user_id FROM order_status_history WHERE order_id = $id ORDER BY id")->fetchAll();
+
+// L'employé crée une location (brouillon) puis la valide
+$e->get('/commandes/nouvelle');
+$e->post('/commandes', [
+    'customer_id' => 2, 'start_date' => '2027-03-01', 'end_date' => '2027-03-03',
+    'line_product' => [1], 'line_qty' => [1],
+]);
+$orderId = (int) basename((string) parse_url($e->location, PHP_URL_PATH));
+$h = $history($orderId);
+check('Création : une ligne « (aucun) → brouillon » enregistrée', $orderId > 0 && count($h) === 1 && $h[0]['old_status'] === null && $h[0]['new_status'] === 'brouillon');
+
+$e->post("/commandes/$orderId/statut", ['status' => 'reservee'], "/commandes/$orderId");
+$h = $history($orderId);
+check('Changement de statut : enregistré automatiquement avec l\'auteur', count($h) === 2
+    && $h[1]['old_status'] === 'brouillon' && $h[1]['new_status'] === 'reservee' && (int) $h[1]['user_id'] === $empId);
+
+// Transition interdite par les règles (réservée → rendue sans passer par « en cours ») : refusée côté serveur
+$e->post("/commandes/$orderId/statut", ['status' => 'rendue'], "/commandes/$orderId");
+check('Transition non prévue (réservée → rendue) : refusée', $pdo->query("SELECT status FROM orders WHERE id = $orderId")->fetchColumn() === 'reservee'
+    && count($history($orderId)) === 2);
+
+// Changement non autorisé pour ce rôle : l'annulation est réservée au gestionnaire
+$e->post("/commandes/$orderId/statut", ['status' => 'annulee'], "/commandes/$orderId");
+check('Changement de statut non autorisé (annulation par un utilisateur) : refus 403', $e->status === 403
+    && $pdo->query("SELECT status FROM orders WHERE id = $orderId")->fetchColumn() === 'reservee');
+
+// Un utilisateur ne peut pas faire avancer la location d'un autre employé (location n° 7, saisie par la gérante)
+$e->post('/commandes/7/statut', ['status' => 'en_cours'], '/commandes/7');
+check('Changement de statut sur la location d\'un autre employé : refus 403', $e->status === 403);
+
+// Le gestionnaire annule : l'historique garde les deux auteurs
+$g->post("/commandes/$orderId/statut", ['status' => 'annulee'], "/commandes/$orderId");
+$h = $history($orderId);
+check('Annulation par le gestionnaire enregistrée', count($h) === 3 && $h[2]['new_status'] === 'annulee' && (int) $h[2]['user_id'] === $userId('gerant@madaloca.test'));
+
+$g->get("/commandes/$orderId");
+$pos = [strpos($g->body, 'Création'), strpos($g->body, 'par Tojo Rakoto'), strpos($g->body, 'par Hanitra Rasoa')];
+check('Affichage chronologique dans le détail de la location', !in_array(false, $pos, true) && $pos[0] < $pos[1] && $pos[1] < $pos[2]);
+
+$g->get('/commandes/1');
+check('Locations de démonstration : historique complet (brouillon → réservée → en cours → rendue)',
+    substr_count($g->body, 'class="timeline-who"') === 4);
+
+// =====================================================================
 echo "\n";
 $ok = count(array_filter($results));
 printf("%d test(s) réussi(s) sur %d.\n", $ok, count($results));
