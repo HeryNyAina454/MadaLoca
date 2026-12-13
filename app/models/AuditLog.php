@@ -20,6 +20,7 @@ class AuditLog
         'role_modifie'           => 'Rôle modifié',
         'suppression_logique'    => 'Suppression (logique)',
         'suppression_definitive' => 'Suppression définitive',
+        'restauration'           => 'Restauration (corbeille)',
         'acces_refuse'           => 'Accès refusé (403)',
     ];
 
