@@ -29,6 +29,7 @@ class AuthController
                 $errors['email'] = 'Un compte existe déjà avec cette adresse e-mail.';
             }
             if ($errors === []) {
+                AuditLog::record('inscription', 'utilisateur', $id, 'Adresse : ' . $values['email'], $id);
                 EmailVerification::send(User::find($id), 'inscription', $values['email']);
                 flash('success', 'Succès : votre compte a été créé. Un lien de confirmation a été envoyé à '
                     . $values['email'] . ' : ouvrez-le pour accéder à toutes les fonctions.');
@@ -82,12 +83,14 @@ class AuthController
             if ($user !== null && !$passwordOk && !User::isLocked($user)) {
                 User::registerFailure((int) $user['id']);
             }
+            $this->logFailure($email, $user, $passwordOk);
             // Même message, même code HTTP dans tous les cas d'échec
             page('auth/login', ['email' => $email, 'error' => self::GENERIC_LOGIN_ERROR], 401, 'Connexion');
             return;
         }
 
         User::resetFailures((int) $user['id']);
+        AuditLog::record('connexion', 'utilisateur', (int) $user['id'], '', (int) $user['id']);
         if (password_needs_rehash($user['password_hash'], Auth::algo())) {
             User::updatePasswordHash((int) $user['id'], Auth::hash($password));
         }
@@ -109,6 +112,30 @@ class AuthController
         Auth::logout();
         flash('success', 'Succès : vous êtes déconnecté.');
         Flight::redirect('/connexion', 303);
+    }
+
+    /** Connexion échouée : la raison réelle est notée dans le journal (lu par l'administrateur), jamais affichée. */
+    private function logFailure(string $email, ?array $user, bool $passwordOk): void
+    {
+        if ($user === null) {
+            AuditLog::record('connexion_echouee', null, null, 'Compte inconnu ; adresse saisie : ' . AuditLog::typedEmail($email));
+            return;
+        }
+        $id = (int) $user['id'];
+        $reason = match (true) {
+            User::isLocked($user)            => 'compte bloqué',
+            (int) $user['is_active'] !== 1   => 'compte désactivé',
+            default                          => 'mot de passe incorrect',
+        };
+        AuditLog::record('connexion_echouee', 'utilisateur', $id, "Raison : $reason");
+        // Le blocage vient-il d'être déclenché par cet échec ?
+        if (!$passwordOk && !User::isLocked($user)) {
+            $now = User::find($id);
+            if ($now !== null && User::isLocked($now)) {
+                AuditLog::record('compte_bloque', 'utilisateur', $id,
+                    User::MAX_FAILED_LOGINS . ' échecs consécutifs : bloqué ' . User::LOCK_MINUTES . ' minutes');
+            }
+        }
     }
 
     private function checkCsrf(): bool

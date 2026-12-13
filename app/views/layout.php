@@ -32,6 +32,8 @@ $nav = function (string $href, string $label) use ($path): string {
             <?= $nav('/categories', 'Catégories') ?>
             <?php if ($user['role'] === 'administrateur'): ?>
                 <?= $nav('/admin/supprimes', 'Éléments supprimés') ?>
+                <?= $nav('/admin/utilisateurs', 'Utilisateurs') ?>
+                <?= $nav('/admin/journal', 'Journal') ?>
             <?php endif; ?>
         <?php else: ?>
             <?= $nav('/connexion', 'Connexion') ?>

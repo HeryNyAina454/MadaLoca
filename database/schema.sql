@@ -4,6 +4,7 @@
 -- que pour l'exécution du script. La connexion PDO de l'application doit aussi l'activer.
 PRAGMA foreign_keys = ON;
 
+DROP TABLE IF EXISTS audit_logs;
 DROP TABLE IF EXISTS email_verifications;
 DROP TABLE IF EXISTS password_reset_requests;
 DROP TABLE IF EXISTS password_resets;
@@ -162,3 +163,19 @@ CREATE TABLE email_verifications (
     created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX ix_email_verifications_user ON email_verifications (user_id, kind);
+
+
+CREATE TABLE audit_logs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER REFERENCES users (id) ON DELETE RESTRICT,
+    action      TEXT    NOT NULL,
+    target_type TEXT    CHECK (target_type IS NULL OR target_type IN ('utilisateur', 'client', 'produit', 'categorie', 'location')),
+    target_id   INTEGER,
+    details     TEXT    NOT NULL DEFAULT '',
+    ip          TEXT,
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX ix_audit_logs_date   ON audit_logs (created_at);
+CREATE INDEX ix_audit_logs_action ON audit_logs (action, created_at);
+CREATE INDEX ix_audit_logs_user   ON audit_logs (user_id, created_at);
+CREATE INDEX ix_audit_logs_target ON audit_logs (target_type, target_id);

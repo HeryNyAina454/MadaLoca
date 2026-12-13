@@ -44,6 +44,8 @@ class PasswordController
         PasswordReset::recordRequest($email, $ip);
 
         $user = User::findByEmail($email);
+        AuditLog::record('mdp_oubli_demande', $user ? 'utilisateur' : null, $user ? (int) $user['id'] : null,
+            $user ? 'Lien envoyé' : 'Aucun compte pour l\'adresse ' . $email);
         if ($user !== null && (int) $user['is_active'] === 1) {
             $token = PasswordReset::create((int) $user['id']);
             $link = APP_URL . '/mot-de-passe/reinitialiser?jeton=' . $token;
@@ -97,6 +99,7 @@ class PasswordController
             $this->refused('utilise');
             return;
         }
+        AuditLog::record('mdp_reinitialise', 'utilisateur', (int) $reset['user_id'], 'Par le lien reçu par e-mail', (int) $reset['user_id']);
         flash('success', 'Succès : votre mot de passe a été changé. Vous pouvez vous connecter avec le nouveau.');
         Flight::redirect('/connexion', 303);
     }

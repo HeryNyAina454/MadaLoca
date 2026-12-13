@@ -66,6 +66,7 @@ class ProfileController
             return;
         }
         User::changePassword((int) $user['id'], Auth::hash($new));
+        AuditLog::record('mdp_modifie', 'utilisateur', (int) $user['id']);
         session_regenerate_id(true); // nouvel identifiant de session après un changement sensible
         // Les AUTRES sessions de ce compte (autre navigateur, autre poste) sont fermées par Auth::user() ;
         // celle-ci reste ouverte : elle retient la nouvelle date de changement.
