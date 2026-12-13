@@ -134,6 +134,8 @@ class CustomerController
             return;
         }
         Customer::softDelete((int) $id);
+        AuditLog::record('suppression_logique', 'client', (int) $id,
+            $customer['first_name'] . ' ' . $customer['last_name'] . ' (permis ' . $customer['license_number'] . ')');
         flash('success', 'Succès : le client a été supprimé (son historique de locations est conservé).');
         Flight::redirect($_SESSION['clients_list_url'] ?? self::LIST_PATH, 303);
     }

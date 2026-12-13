@@ -31,6 +31,7 @@ spl_autoload_register(function (string $class): void {
     }
 });
 
+require __DIR__ . '/config/app.php';
 require __DIR__ . '/config/database.php';
 require __DIR__ . '/helpers.php';
 
@@ -63,7 +64,15 @@ Flight::map('error', function (Throwable $e) {
         return;
     }
 
+    if ($e instanceof EmailNotVerified) {
+        flash('error', 'Erreur : confirmez d\'abord votre adresse e-mail pour accéder à cette page.');
+        Flight::redirect('/verification-email', 303);
+        return;
+    }
+
     if ($e instanceof AccessDenied) {
+        AuditLog::record('acces_refuse', null, null,
+            ($_SERVER['REQUEST_METHOD'] ?? 'GET') . ' ' . parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
         http_response_code(403);
         page('error', [
             'heading' => 'Erreur 403 : accès refusé',

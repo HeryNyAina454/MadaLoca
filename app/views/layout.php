@@ -32,6 +32,8 @@ $nav = function (string $href, string $label) use ($path): string {
             <?= $nav('/categories', 'Catégories') ?>
             <?php if ($user['role'] === 'administrateur'): ?>
                 <?= $nav('/admin/supprimes', 'Éléments supprimés') ?>
+                <?= $nav('/admin/utilisateurs', 'Utilisateurs') ?>
+                <?= $nav('/admin/journal', 'Journal') ?>
             <?php endif; ?>
         <?php else: ?>
             <?= $nav('/connexion', 'Connexion') ?>
@@ -59,6 +61,12 @@ $nav = function (string $href, string $label) use ($path): string {
             <?php endforeach; ?>
             </ol>
         </nav>
+    <?php endif; ?>
+    <?php if ($user && $user['email_verified_at'] === null && !str_starts_with($path, '/verification-email')): ?>
+        <div class="flash flash-info" role="status">
+            <div>Votre adresse e-mail n'est pas encore vérifiée : l'accès aux clients, véhicules et locations est bloqué.
+            <a href="/verification-email">Confirmer mon adresse</a></div>
+        </div>
     <?php endif; ?>
     <?php foreach ($flashes as $f): ?>
         <div class="flash flash-<?= e($f['type']) ?>" role="<?= $f['type'] === 'error' ? 'alert' : 'status' ?>">

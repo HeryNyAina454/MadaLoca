@@ -95,9 +95,33 @@ class User
         db()->prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?')->execute([$id]);
     }
 
+    /** Nouveau calcul du même mot de passe (algorithme plus récent) : ne ferme pas les sessions. */
     public static function updatePasswordHash(int $id, string $hash): void
     {
         db()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([$hash, $id]);
+    }
+
+    /** Vrai changement de mot de passe : les sessions ouvertes AVANT ce moment ne sont plus valables (voir Auth::user). */
+    public static function changePassword(int $id, string $hash): void
+    {
+        db()->prepare('UPDATE users SET password_hash = ?, password_changed_at = CURRENT_TIMESTAMP WHERE id = ?')
+            ->execute([$hash, $id]);
+    }
+
+    /** Règles d'un nouveau mot de passe (inscription, profil, réinitialisation) : [champ => message]. */
+    public static function newPasswordErrors(string $new, string $confirm, string $field = 'password', string $confirmField = 'password_confirm'): array
+    {
+        if (str_len($new) < self::PASSWORD_MIN_CHARS) {
+            return [$field => 'Le mot de passe doit contenir au moins ' . self::PASSWORD_MIN_CHARS
+                . ' caractères (une phrase de passe convient très bien).'];
+        }
+        if (strlen($new) > self::PASSWORD_MAX_BYTES) {
+            return [$field => 'Le mot de passe est trop long (' . self::PASSWORD_MAX_BYTES . ' octets au plus).'];
+        }
+        if ($new !== $confirm) {
+            return [$confirmField => 'La confirmation ne correspond pas au mot de passe.'];
+        }
+        return [];
     }
 
     // --- Profil (étape 7) ---
@@ -161,5 +185,54 @@ class User
             $errors['new_password_confirm'] = 'La confirmation ne correspond pas au nouveau mot de passe.';
         }
         return [$new, $errors];
+    }
+
+    // --- Administration des comptes (niveau 3) ---
+
+    public const ADMIN_PER_PAGE = 20;
+
+    /** Liste paginée des comptes, filtrée par texte (nom ou e-mail) et par rôle. */
+    public static function search(array $f, int $page): array
+    {
+        $where = [];
+        $args = [];
+        if ($f['q'] !== '') {
+            $where[] = "(name LIKE :q ESCAPE '\\' OR email LIKE :q ESCAPE '\\')";
+            $args[':q'] = like_pattern($f['q']);
+        }
+        if ($f['role'] !== '') {
+            $where[] = 'role = :role';
+            $args[':role'] = $f['role'];
+        }
+        $sqlWhere = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+        $count = db()->prepare("SELECT COUNT(*) FROM users $sqlWhere");
+        $count->execute($args);
+        $total = (int) $count->fetchColumn();
+        $pages = max(1, (int) ceil($total / self::ADMIN_PER_PAGE));
+        $page = min($page, $pages);
+
+        $stmt = db()->prepare(
+            "SELECT id, name, email, role, is_active, email_verified_at, locked_until, created_at
+             FROM users $sqlWhere ORDER BY name LIMIT :limit OFFSET :offset"
+        );
+        foreach ($args as $k => $v) {
+            $stmt->bindValue($k, $v);
+        }
+        $stmt->bindValue(':limit', self::ADMIN_PER_PAGE, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', ($page - 1) * self::ADMIN_PER_PAGE, PDO::PARAM_INT);
+        $stmt->execute();
+        return [$stmt->fetchAll(), $total, $page, $pages];
+    }
+
+    /** Tous les comptes pour une liste déroulante : [['id' => .., 'label' => ..], ...]. */
+    public static function options(): array
+    {
+        return db()->query("SELECT id, name || ' (' || email || ')' AS label FROM users ORDER BY name")->fetchAll();
+    }
+
+    /** Le rôle n'est modifié QUE par cette méthode, appelée depuis l'écran réservé à l'administrateur. */
+    public static function changeRole(int $id, string $role): void
+    {
+        db()->prepare('UPDATE users SET role = ? WHERE id = ?')->execute([$role, $id]);
     }
 }
