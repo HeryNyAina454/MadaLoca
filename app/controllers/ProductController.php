@@ -145,6 +145,7 @@ class ProductController
             return;
         }
         Product::softDelete((int) $id);
+        AuditLog::record('suppression_logique', 'produit', (int) $id, $product['name'] . ($product['plate'] ? ' (' . $product['plate'] . ')' : ''));
         flash('success', 'Succès : le produit a été supprimé (les anciennes locations le gardent dans leur historique).');
         Flight::redirect($_SESSION['produits_list_url'] ?? self::LIST_PATH, 303);
     }

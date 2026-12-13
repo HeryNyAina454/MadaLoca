@@ -205,6 +205,147 @@ for ($i = 1; $i <= 4; $i++) {
 check('Plusieurs demandes rapprochées : la 4e est refusée (429)', $codes === [303, 303, 303, 429], implode(',', $codes));
 
 // =====================================================================
+section('Étape 2 : vérification de l\'adresse e-mail');
+// =====================================================================
+
+$pass = 'mot de passe du nouveau compte';
+$newEmail = 'nouveau-' . bin2hex(random_bytes(3)) . '@exemple.mg';
+$n = new Browser($base);
+$n->post('/inscription', ['name' => 'Nouveau Compte', 'email' => $newEmail, 'password' => $pass, 'password_confirm' => $pass], '/inscription');
+$row = $pdo->query('SELECT * FROM users WHERE email = ' . $pdo->quote($newEmail))->fetch();
+check('Inscription : compte créé avec email_verified_at vide', $row !== false && $row['email_verified_at'] === null);
+$link1 = last_link($newEmail, '/verification-email/confirmer');
+check('Lien de vérification envoyé à l\'inscription', $link1 !== null);
+
+$n->login($newEmail, $pass);
+$n->get('/clients');
+check('Adresse non vérifiée : liste des clients bloquée (redirection vers /verification-email)', $n->status === 303 && str_ends_with($n->location, '/verification-email'));
+$n->get('/commandes/nouvelle');
+check('Adresse non vérifiée : création de location bloquée', $n->status === 303 && str_ends_with($n->location, '/verification-email'));
+$n->get('/profil');
+check('Adresse non vérifiée : profil accessible', $n->status === 200);
+
+$n->post('/verification-email/renvoyer', [], '/verification-email')->follow();
+check('Renvoi immédiat refusé (délai de 2 minutes)', $n->sees('Patientez') && mails_to($newEmail) === 1);
+
+// On vieillit le premier lien de 3 minutes pour pouvoir en demander un autre
+$pdo->exec("UPDATE email_verifications SET created_at = datetime(created_at, '-3 minutes') WHERE email = " . $pdo->quote($newEmail));
+wait_tick();
+$n->post('/verification-email/renvoyer', [], '/verification-email')->follow();
+$link2 = last_link($newEmail, '/verification-email/confirmer');
+check('Renvoi du lien possible après le délai', $link2 !== null && $link2 !== $link1 && mails_to($newEmail) === 2);
+$n->get($link1);
+check('L\'ancien lien ne fonctionne plus après un renvoi', $n->status === 410);
+
+$n->get($link2);
+check('Le lien affiche une page de confirmation (pas de changement sur un simple GET)', $n->status === 200
+    && $pdo->query('SELECT email_verified_at FROM users WHERE id = ' . (int) $row['id'])->fetchColumn() === null);
+parse_str((string) parse_url($link2, PHP_URL_QUERY), $q3);
+$n->post('/verification-email/confirmer', ['jeton' => $q3['jeton']]);
+$n->get('/clients');
+check('Après confirmation : accès aux clients', $n->status === 200);
+
+// Changement d'adresse depuis le profil
+$changed = 'change-' . bin2hex(random_bytes(3)) . '@exemple.mg';
+wait_tick();
+$n->post('/profil', ['name' => 'Nouveau Compte', 'email' => $changed, 'current_password' => $pass], '/profil');
+$current = $pdo->query('SELECT email FROM users WHERE id = ' . (int) $row['id'])->fetchColumn();
+check('Changement d\'adresse : l\'ancienne est conservée tant que la nouvelle n\'est pas confirmée', $current === $newEmail);
+$link3 = last_link($changed, '/verification-email/confirmer');
+check('Changement d\'adresse : lien envoyé à la NOUVELLE adresse', $link3 !== null);
+check('Changement d\'adresse : l\'ancienne adresse est prévenue', mails_to($newEmail) === 3);
+$t = new Browser($base);
+$t->login($changed, $pass);
+check('Connexion impossible avec la nouvelle adresse avant confirmation', $t->status === 401);
+
+parse_str((string) parse_url((string) $link3, PHP_URL_QUERY), $q4);
+$t->post('/verification-email/confirmer', ['jeton' => $q4['jeton']], $link3);
+$current = $pdo->query('SELECT email FROM users WHERE id = ' . (int) $row['id'])->fetchColumn();
+check('Après confirmation : la nouvelle adresse remplace l\'ancienne', $current === $changed);
+$t->login($changed, $pass);
+check('Connexion avec la nouvelle adresse', $t->status === 303);
+
+// =====================================================================
+section('Étape 3 : journal des actions sensibles');
+// =====================================================================
+
+$logCount = fn (string $where) => (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE $where")->fetchColumn();
+$userId = fn (string $mail) => (int) $pdo->query('SELECT id FROM users WHERE email = ' . $pdo->quote($mail))->fetchColumn();
+
+// Connexions échouées : mauvais mot de passe, compte inconnu, mot de passe tapé dans le champ e-mail
+$secret = 'Secret-' . bin2hex(random_bytes(4));
+$f = new Browser($base);
+$f->login('gerant@madaloca.test', $secret);
+$f->login('inconnu-' . bin2hex(random_bytes(3)) . '@exemple.mg', $secret);
+$f->login($secret, $secret);
+check('Connexion échouée (mauvais mot de passe) enregistrée sur le compte visé',
+    $logCount("action = 'connexion_echouee' AND target_type = 'utilisateur' AND target_id = " . $userId('gerant@madaloca.test')) >= 1);
+check('Connexion échouée (compte inconnu) enregistrée', $logCount("action = 'connexion_echouee' AND details LIKE 'Compte inconnu%'") >= 2);
+check('Le mot de passe essayé n\'apparaît nulle part dans le journal', $logCount('details LIKE ' . $pdo->quote("%$secret%")) === 0);
+
+// Blocage après 5 échecs (sur le compte créé à l'étape 2)
+for ($i = 0; $i < 5; $i++) {
+    $f->login($changed, 'mauvais mot de passe ' . $i);
+}
+check('Blocage du compte enregistré après 5 échecs', $logCount("action = 'compte_bloque' AND target_id = " . $userId($changed)) === 1);
+
+// Suppressions : logique (gestionnaire) puis définitive (administrateur)
+$g = new Browser($base);
+$g->login('gerant@madaloca.test', 'gerant123');
+$g->post('/clients/3/supprimer', [], '/clients/3/supprimer');
+check('Suppression logique d\'un client enregistrée', $logCount("action = 'suppression_logique' AND target_type = 'client' AND target_id = 3") === 1);
+$g->post('/commandes/9/supprimer', [], '/commandes/9/supprimer');
+check('Suppression logique d\'une location enregistrée', $logCount("action = 'suppression_logique' AND target_type = 'location' AND target_id = 9") === 1);
+
+$a = new Browser($base);
+$a->login('admin@madaloca.test', 'admin123');
+$a->post('/admin/supprimes/commandes/9', [], '/admin/supprimes/commandes/9');
+check('Suppression définitive enregistrée', $logCount("action = 'suppression_definitive' AND target_type = 'location' AND target_id = 9") === 1);
+
+// Changement de rôle
+$empId = $userId($email);
+$a->post("/admin/utilisateurs/$empId/role", ['role' => 'gestionnaire'], '/admin/utilisateurs');
+$role = $pdo->query("SELECT role FROM users WHERE id = $empId")->fetchColumn();
+check('Changement de rôle par l\'administrateur', $role === 'gestionnaire');
+check('Changement de rôle enregistré (ancien → nouveau)', $logCount("action = 'role_modifie' AND target_id = $empId AND details LIKE '%Utilisateur → Gestionnaire%'") === 1);
+$a->post("/admin/utilisateurs/$empId/role", ['role' => 'utilisateur'], '/admin/utilisateurs');
+$adminId = $userId('admin@madaloca.test');
+$a->post("/admin/utilisateurs/$adminId/role", ['role' => 'utilisateur'], '/admin/utilisateurs');
+check('L\'administrateur ne peut pas changer son propre rôle', $pdo->query("SELECT role FROM users WHERE id = $adminId")->fetchColumn() === 'administrateur');
+
+// Écran du journal : administrateur seulement
+$e = new Browser($base);
+$e->login($email, $newPass);
+$e->get('/admin/journal');
+check('Accès au journal avec un compte utilisateur : refus 403', $e->status === 403, "HTTP {$e->status}");
+$g->get('/admin/journal');
+check('Accès au journal avec un compte gestionnaire : refus 403', $g->status === 403, "HTTP {$g->status}");
+$e->post("/admin/utilisateurs/$empId/role", ['role' => 'administrateur'], '/profil');
+check('Un utilisateur ne peut pas changer son rôle en envoyant le formulaire lui-même : 403', $e->status === 403
+    && $pdo->query("SELECT role FROM users WHERE id = $empId")->fetchColumn() === 'utilisateur');
+check('Tentative d\'accès interdit enregistrée', $logCount("action = 'acces_refuse' AND user_id = $empId") >= 2);
+
+$a->get('/admin/journal');
+check('Journal accessible à l\'administrateur', $a->status === 200 && $a->sees('Journal des actions sensibles'));
+$a->get('/admin/journal?action=role_modifie');
+check('Filtre par action', $a->sees('2 actions') && !$a->sees('Connexion échouée</td>'));
+$a->get("/admin/journal?user=$empId&action=role_modifie");
+check('Filtre par utilisateur (compte visé)', $a->sees('2 actions'));
+$a->get('/admin/journal?du=2000-01-01&au=2000-01-02');
+check('Filtre par date (aucun résultat en 2000)', $a->sees('Aucune action ne correspond'));
+$total = $logCount('1 = 1');
+$a->get('/admin/journal?page=2');
+check('Liste paginée (20 par page)', $total <= 20 || $a->sees('page 2 sur'));
+
+// Aucune donnée sensible : ni jeton, ni empreinte, ni mot de passe utilisé dans ces tests
+$leak = $logCount("details GLOB '*[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*'"
+    . " OR details LIKE '%$2y$%' OR details LIKE '%argon%'");
+foreach ([$newPass, $pass, 'admin123', 'gerant123', 'employe123'] as $pw) {
+    $leak += $logCount('details LIKE ' . $pdo->quote("%$pw%"));
+}
+check('Aucun mot de passe, jeton ni empreinte dans le journal', $leak === 0);
+
+// =====================================================================
 echo "\n";
 $ok = count(array_filter($results));
 printf("%d test(s) réussi(s) sur %d.\n", $ok, count($results));

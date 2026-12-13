@@ -2,6 +2,9 @@
 // Administrateur : éléments supprimés logiquement et suppression définitive
 class AdminController
 {
+    // Type dans l'adresse => type d'élément du journal
+    private const TARGET = ['clients' => 'client', 'produits' => 'produit', 'categories' => 'categorie', 'commandes' => 'location'];
+
     public function trash(): void
     {
         page('admin/trash', ['items' => Trash::all(), 'crumbs' => crumbs(['Éléments supprimés', null])], 200, 'Éléments supprimés');
@@ -39,6 +42,7 @@ class AdminController
         if ($blocker !== null || !Trash::purge($type, (int) $id)) {
             flash('error', 'Erreur : suppression définitive impossible. ' . ($blocker ?? 'Des données liées existent encore.'));
         } else {
+            AuditLog::record('suppression_definitive', self::TARGET[$type], (int) $id, $item['label']);
             flash('success', 'Succès : « ' . $item['label'] . ' » a été supprimé définitivement.');
         }
         Flight::redirect('/admin/supprimes', 303);

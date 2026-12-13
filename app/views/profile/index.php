@@ -4,7 +4,29 @@
 <dl class="details">
     <dt>Rôle</dt><dd><?= e($roleLabels[$user['role']] ?? $user['role']) ?> <span class="hint">(modifiable uniquement par l'administrateur)</span></dd>
     <dt>Compte créé le</dt><dd><?= e(local_time($user['created_at'], 'Y-m-d')) ?></dd>
+    <dt>Adresse e-mail</dt>
+    <dd>
+        <?= e($user['email']) ?>
+        <?php if ($user['email_verified_at'] !== null): ?>
+            <span class="badge badge-ok">vérifiée</span>
+        <?php else: ?>
+            <span class="badge badge-warn">non vérifiée</span> <a href="/verification-email">Recevoir un nouveau lien</a>
+        <?php endif; ?>
+    </dd>
 </dl>
+
+<?php if ($pending): ?>
+    <div class="flash flash-info" role="status">
+        <div>
+            Changement d'adresse en attente : un lien de confirmation a été envoyé à <strong><?= e($pending['email']) ?></strong>
+            (valable jusqu'au <?= e(local_time($pending['expires_at'])) ?>). Votre adresse actuelle reste utilisée jusqu'à la confirmation.
+            <form method="post" action="/profil/email/annuler" class="inline-form">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn-link">Annuler ce changement</button>
+            </form>
+        </div>
+    </div>
+<?php endif; ?>
 
 <h2>Informations</h2>
 <?= errors_summary($errors) ?>
@@ -21,6 +43,7 @@
         <input id="email" name="email" type="email" value="<?= e($values['email']) ?>" required maxlength="254" autocomplete="username"
                data-msg="L'adresse e-mail n'est pas valide (exemple : nom@exemple.mg)." <?= invalid_attr($errors, 'email') ?>>
         <?= field_error($errors, 'email') ?>
+        <p class="hint">Une nouvelle adresse ne remplace l'actuelle qu'après un clic sur le lien qui lui est envoyé.</p>
     </div>
     <div class="field">
         <label for="current_password">Mot de passe actuel (seulement pour changer d'e-mail)</label>

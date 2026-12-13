@@ -4,6 +4,8 @@
 -- que pour l'exécution du script. La connexion PDO de l'application doit aussi l'activer.
 PRAGMA foreign_keys = ON;
 
+DROP TABLE IF EXISTS audit_logs;
+DROP TABLE IF EXISTS email_verifications;
 DROP TABLE IF EXISTS password_reset_requests;
 DROP TABLE IF EXISTS password_resets;
 DROP TABLE IF EXISTS order_lines;
@@ -25,6 +27,7 @@ CREATE TABLE users (
     failed_logins INTEGER NOT NULL DEFAULT 0,   -- échecs de connexion consécutifs
     locked_until  TEXT,                         -- compte bloqué jusqu'à cette date (UTC)
     password_changed_at TEXT,                   -- dernier changement de mot de passe (UTC) : les sessions plus anciennes sont fermées
+    email_verified_at   TEXT,                   -- NULL tant que l'adresse n'est pas vérifiée (accès limité)
     created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -143,3 +146,40 @@ CREATE TABLE password_reset_requests (
 );
 CREATE INDEX ix_reset_requests_email ON password_reset_requests (email, created_at);
 CREATE INDEX ix_reset_requests_ip    ON password_reset_requests (ip, created_at);
+
+-- Niveau 3 : vérification de l'adresse e-mail.
+-- kind = 'inscription' : vérifier l'adresse donnée à l'inscription (email = adresse actuelle du compte) ;
+-- kind = 'changement'  : nouvelle adresse demandée depuis le profil. users.email n'est remplacé
+--                        qu'au clic sur le lien : l'ancienne adresse reste valable jusque-là.
+-- Comme pour les mots de passe oubliés, seule l'empreinte SHA-256 du jeton est stockée.
+CREATE TABLE email_verifications (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    kind        TEXT    NOT NULL CHECK (kind IN ('inscription', 'changement')),
+    email       TEXT    NOT NULL,           -- adresse à vérifier (celle qui reçoit le lien)
+    token_hash  TEXT    NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+    expires_at  TEXT    NOT NULL,
+    used_at     TEXT,                       -- utilisé, ou annulé / remplacé par un lien plus récent
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX ix_email_verifications_user ON email_verifications (user_id, kind);
+
+-- Niveau 3 : journal des actions sensibles (consulté par l'administrateur dans /admin/journal).
+-- user_id     : auteur de l'action (NULL pour un visiteur, ex. connexion échouée)
+-- target_type : type de l'élément visé (utilisateur, client, produit, categorie, location) et target_id son identifiant
+-- details     : texte lisible SANS aucun secret (jamais de mot de passe, de jeton ni d'empreinte)
+-- Le journal n'est jamais modifié ni effacé par l'application (ajout seulement).
+CREATE TABLE audit_logs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER REFERENCES users (id) ON DELETE RESTRICT,
+    action      TEXT    NOT NULL,
+    target_type TEXT    CHECK (target_type IS NULL OR target_type IN ('utilisateur', 'client', 'produit', 'categorie', 'location')),
+    target_id   INTEGER,
+    details     TEXT    NOT NULL DEFAULT '',
+    ip          TEXT,
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX ix_audit_logs_date   ON audit_logs (created_at);
+CREATE INDEX ix_audit_logs_action ON audit_logs (action, created_at);
+CREATE INDEX ix_audit_logs_user   ON audit_logs (user_id, created_at);
+CREATE INDEX ix_audit_logs_target ON audit_logs (target_type, target_id);
