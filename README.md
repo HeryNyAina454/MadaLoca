@@ -31,3 +31,17 @@
 | Administrateur | `admin@madaloca.test` | `admin123` |
 | Gestionnaire | `gerant@madaloca.test` | `gerant123` |
 | Utilisateur (employé) | `employe@madaloca.test` | `employe123` |
+
+## Envoi des e-mails (simulé)
+
+L'application n'envoie pas de vrai e-mail : chaque message est écrit dans un fichier texte du dossier
+`storage/mails/` (ce dossier n'est pas versionné). Pour lire le dernier message reçu (par exemple le lien
+de réinitialisation) :
+
+```
+php tools/dernier-mail.php        # le dernier e-mail
+php tools/dernier-mail.php 3      # les trois derniers
+```
+
+Les liens des e-mails commencent par `http://localhost:8000`. Pour une autre adresse :
+`APP_URL=http://localhost:8080 php -S localhost:8080 -t public`.
