@@ -77,3 +77,27 @@ UPDATE orders SET
     updated_at = created_at,
     total = (SELECT COALESCE(SUM(l.unit_price * l.quantity), 0) FROM order_lines l WHERE l.order_id = orders.id)
           * (CAST(julianday(end_date) - julianday(start_date) AS INTEGER) + 1);
+
+-- Historique des statuts des locations de démonstration (niveau 3).
+-- Chaque location part de « brouillon » ; les étapes suivantes sont reconstituées selon son statut actuel :
+-- réservée : +1 h ; remise (en cours) : le matin du 1er jour ; rendue : le soir du dernier jour.
+-- Les validations et remises sont attribuées à la personne qui a saisi la location, les annulations à la gérante (id 2).
+INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
+SELECT id, NULL, 'brouillon', user_id, created_at FROM orders;
+
+INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
+SELECT id, 'brouillon', 'reservee', user_id, datetime(created_at, '+1 hour')
+FROM orders WHERE status IN ('reservee', 'en_cours', 'rendue');
+
+INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
+SELECT id, 'reservee', 'en_cours', user_id, start_date || ' 05:00:00'
+FROM orders WHERE status IN ('en_cours', 'rendue');
+
+INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
+SELECT id, 'en_cours', 'rendue', user_id, end_date || ' 14:00:00'
+FROM orders WHERE status = 'rendue';
+
+INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
+SELECT id, 'brouillon', 'annulee', 2, datetime(created_at, '+2 days')
+FROM orders WHERE status = 'annulee';
+

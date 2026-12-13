@@ -138,3 +138,31 @@ ne peut pas changer son propre rôle (il ne peut donc pas retirer le dernier adm
 
 - OWASP, *Logging Cheat Sheet* (quoi journaliser, données à exclure) : https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
 - OWASP Top 10 2021, A09 *Security Logging and Monitoring Failures* : https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/
+
+## 4. Historique des changements de statut des locations
+
+Table `order_status_history` : location, ancien statut (vide à la création), nouveau statut, auteur du changement, date.
+
+- **Enregistrement automatique** : `Order::create` écrit la ligne « création → brouillon » et `Order::changeStatus`
+  écrit une ligne à chaque changement, **dans la même transaction** que la mise à jour de `orders.status`.
+  Il est donc impossible d'avoir un changement sans sa trace, ou une trace sans changement.
+- **Affichage** : section « Historique des statuts » dans le détail d'une location, du plus ancien au plus récent,
+  avec l'auteur de chaque changement (une seule requête avec jointure : pas de problème N+1).
+- Les locations de démonstration ont un historique reconstitué dans `seed.sql` (et dans `tools/generer-volume.php`).
+- Une suppression définitive efface l'historique avec la location ; la suppression elle-même reste au journal.
+
+### Transitions autorisées (contrôlées côté serveur : `Order::TRANSITIONS` et `Order::canChangeStatus`)
+
+| Statut de départ | Statuts possibles ensuite | Rôle autorisé |
+|---|---|---|
+| Brouillon | Réservée | employé qui a saisi la location, gestionnaire, administrateur |
+| Brouillon | Annulée | gestionnaire, administrateur |
+| Réservée | En cours (véhicule remis) | employé qui a saisi la location, gestionnaire, administrateur |
+| Réservée | Annulée | gestionnaire, administrateur |
+| En cours | Rendue (véhicule revenu) | employé qui a saisi la location, gestionnaire, administrateur |
+| Rendue | aucun (location terminée) | — |
+| Annulée | aucun | — |
+
+Une transition absente du tableau (par exemple Réservée → Rendue) est refusée avec un message ; une transition prévue
+mais interdite au rôle (annulation par un utilisateur, location d'un autre employé) est refusée avec une page 403.
+Le passage à « Réservée » vérifie aussi que les véhicules et options sont encore libres sur la période.

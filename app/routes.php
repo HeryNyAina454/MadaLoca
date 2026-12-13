@@ -91,13 +91,20 @@ Flight::group('', function ($router) {
     $router->post('/commandes/@id:[0-9]+/supprimer',  [OrderController::class, 'destroy']);
 }, [$managers]);
 
-// --- Suppression définitive : administrateur seulement ---
+// --- Corbeille (niveau 3, partie 2) ---
+// Consultation et restauration : gestionnaire et administrateur.
 $admins = new AuthMiddleware(['administrateur']);
-Flight::group('/admin/supprimes', function ($router) {
-    $router->get('',                                                    [AdminController::class, 'trash']);
-    $router->get('/@type:clients|produits|categories|commandes/@id:[0-9]+',  [AdminController::class, 'confirmPurge']);
-    $router->post('/@type:clients|produits|categories|commandes/@id:[0-9]+', [AdminController::class, 'purge']);
+Flight::group('/corbeille', function ($router) {
+    $router->get('',                                                                 [TrashController::class, 'index']);
+    $router->post('/@type:clients|produits|categories|commandes/@id:[0-9]+/restaurer', [TrashController::class, 'restore']);
+}, [$managers]);
+// Suppression définitive : administrateur seulement
+Flight::group('/corbeille', function ($router) {
+    $router->get('/@type:clients|produits|categories|commandes/@id:[0-9]+/supprimer',  [TrashController::class, 'confirmPurge']);
+    $router->post('/@type:clients|produits|categories|commandes/@id:[0-9]+/supprimer', [TrashController::class, 'purge']);
 }, [$admins]);
+// Ancienne adresse (niveau 2)
+Flight::route('GET /admin/supprimes', [TrashController::class, 'legacy'])->addMiddleware($managers);
 
 // --- Administration des comptes et journal des actions (niveau 3) : administrateur seulement ---
 Flight::group('/admin', function ($router) {

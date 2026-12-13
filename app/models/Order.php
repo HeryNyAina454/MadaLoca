@@ -368,6 +368,7 @@ class Order
             $stmt->execute([(int) $v['customer_id'], $userId, $v['start_date'], $v['end_date']]);
             $id = (int) $pdo->lastInsertId();
             self::saveLines($id, $lines);   // recalcule aussi le total
+            self::recordStatus($id, null, 'brouillon', $userId);
             $pdo->commit();
             return $id;
         } catch (Throwable $e) {
@@ -455,14 +456,49 @@ class Order
         return $errors;
     }
 
-    public static function changeStatus(int $id, string $from, string $to): bool
+    /**
+     * Change le statut ET l'inscrit dans l'historique, dans une seule transaction :
+     * impossible d'avoir un changement sans sa ligne d'historique, ou l'inverse.
+     */
+    public static function changeStatus(int $id, string $from, string $to, int $userId): bool
     {
-        // La condition sur l'ancien statut évite d'appliquer deux fois le même changement
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            // La condition sur l'ancien statut évite d'appliquer deux fois le même changement
+            $stmt = $pdo->prepare(
+                'UPDATE orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = ? AND deleted_at IS NULL'
+            );
+            $stmt->execute([$to, $id, $from]);
+            if ($stmt->rowCount() !== 1) {
+                $pdo->rollBack();
+                return false;
+            }
+            self::recordStatus($id, $from, $to, $userId);
+            $pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    private static function recordStatus(int $orderId, ?string $from, string $to, int $userId): void
+    {
+        db()->prepare('INSERT INTO order_status_history (order_id, old_status, new_status, user_id) VALUES (?, ?, ?, ?)')
+            ->execute([$orderId, $from, $to, $userId]);
+    }
+
+    /** Historique des statuts, du plus ancien au plus récent (une seule requête, avec le nom de l'auteur). */
+    public static function statusHistory(int $orderId): array
+    {
         $stmt = db()->prepare(
-            'UPDATE orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = ? AND deleted_at IS NULL'
+            'SELECT h.old_status, h.new_status, h.created_at, u.name AS user_name, u.role AS user_role
+             FROM order_status_history h JOIN users u ON u.id = h.user_id
+             WHERE h.order_id = ? ORDER BY h.created_at, h.id'
         );
-        $stmt->execute([$to, $id, $from]);
-        return $stmt->rowCount() === 1;
+        $stmt->execute([$orderId]);
+        return $stmt->fetchAll();
     }
 
     // --- Suppression ---

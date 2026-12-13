@@ -1,0 +1,93 @@
+<?php
+// Tests du niveau 3, partie 2 : corbeille, alertes, préférences, perte de connexion (côté serveur), droits.
+//
+// Usage, depuis la racine du projet :
+//   1. php database/init.php                  (base neuve : les tests supposent les données de démonstration)
+//   2. php -S localhost:8000 -t public        (dans un autre terminal)
+//   3. php tests/niveau3_partie2.php
+//
+// La perte de connexion côté navigateur se teste à la main (voir docs/tests-niveau3-partie2.md) ;
+// ce script vérifie la partie serveur : un formulaire renvoyé deux fois ne crée pas de doublon.
+
+require __DIR__ . '/outils.php';
+
+$val = fn (string $sql) => $pdo->query($sql)->fetchColumn();
+$logCount = fn (string $where) => (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE $where")->fetchColumn();
+
+$admin = (new Browser($base))->login('admin@madaloca.test', 'admin123');
+$gerant = (new Browser($base))->login('gerant@madaloca.test', 'gerant123');
+$employe = (new Browser($base))->login('employe@madaloca.test', 'employe123');
+
+// =====================================================================
+section('Étape 1 : corbeille et restauration');
+// =====================================================================
+
+// Le gestionnaire supprime le client n° 3 (seulement une location annulée) : il arrive dans la corbeille
+$gerant->post('/clients/3/supprimer', [], '/clients/3/supprimer');
+$gerant->get('/corbeille');
+check('Corbeille : l\'élément supprimé apparaît, avec l\'auteur de la suppression', $gerant->status === 200
+    && $gerant->sees('Randria Mamy') && $gerant->sees('Hanitra Rasoa'));
+
+$employe->get('/corbeille');
+check('Corbeille refusée à un utilisateur (403)', $employe->status === 403);
+$employe->post('/corbeille/clients/3/restaurer', [], '/profil');
+check('Restauration refusée à un utilisateur (403)', $employe->status === 403 && $val('SELECT deleted_at FROM customers WHERE id = 3') !== null);
+
+$gerant->post('/corbeille/clients/3/restaurer', [], '/corbeille');
+check('Restauration d\'un client par le gestionnaire', $val('SELECT deleted_at FROM customers WHERE id = 3') === null);
+$gerant->get('/clients/3');
+check('Le client restauré réapparaît (fiche accessible)', $gerant->status === 200);
+check('Restauration écrite dans le journal', $logCount("action = 'restauration' AND target_type = 'client' AND target_id = 3") === 1);
+
+// Suppression définitive : administrateur seulement
+$gerant->post('/clients/3/supprimer', [], '/clients/3/supprimer');
+$gerant->get('/corbeille/clients/3/supprimer');
+check('Suppression définitive refusée au gestionnaire (403)', $gerant->status === 403);
+$gerant->get('/corbeille');
+check('Le gestionnaire ne voit pas le lien de suppression définitive', !$gerant->sees('Supprimer définitivement'));
+$admin->get('/corbeille');
+check('L\'administrateur voit le lien de suppression définitive', $admin->sees('Supprimer définitivement'));
+
+// Conflit : un nouveau client reprend le même permis, le client supprimé ne peut plus revenir
+$gerant->get('/clients/nouveau');
+$gerant->post('/clients', ['first_name' => 'Mamy', 'last_name' => 'Randria', 'phone' => '032 33 333 33',
+    'email' => '', 'address' => '', 'license_number' => 'MG-AB-10003']);
+$gerant->post('/corbeille/clients/3/restaurer', [], '/corbeille')->follow();
+check('Restauration refusée si un client actif a le même permis', $gerant->sees('restauration impossible')
+    && $val('SELECT deleted_at FROM customers WHERE id = 3') !== null);
+
+// Données liées : une location ne revient pas tant que son client est à la corbeille
+$gerant->post('/commandes/9/supprimer', [], '/commandes/9/supprimer');
+$gerant->post('/clients/8/supprimer', [], '/clients/8/supprimer');
+$gerant->post('/corbeille/commandes/9/restaurer', [], '/corbeille')->follow();
+check('Location non restaurée tant que son client est à la corbeille (message clair)', $gerant->sees('son client')
+    && $val('SELECT deleted_at FROM orders WHERE id = 9') !== null);
+$gerant->post('/corbeille/clients/8/restaurer', [], '/corbeille');
+check('Restaurer le client ne restaure pas ses locations (pas de cascade)', $val('SELECT deleted_at FROM customers WHERE id = 8') === null
+    && $val('SELECT deleted_at FROM orders WHERE id = 9') !== null);
+$gerant->post('/corbeille/commandes/9/restaurer', [], '/corbeille');
+check('Une fois le client restauré, la location peut l\'être', $val('SELECT deleted_at FROM orders WHERE id = 9') === null);
+
+// Produit dont la catégorie est à la corbeille (situation préparée directement dans la base)
+$pdo->exec("UPDATE products SET deleted_at = CURRENT_TIMESTAMP WHERE id = 3");
+$pdo->exec("UPDATE categories SET deleted_at = CURRENT_TIMESTAMP WHERE id = 1");
+$gerant->post('/corbeille/produits/3/restaurer', [], '/corbeille')->follow();
+check('Produit non restauré tant que sa catégorie est à la corbeille', $gerant->sees('restaurez-la d\'abord')
+    && $val('SELECT deleted_at FROM products WHERE id = 3') !== null);
+$gerant->post('/corbeille/categories/1/restaurer', [], '/corbeille');
+$gerant->post('/corbeille/produits/3/restaurer', [], '/corbeille');
+check('Catégorie puis produit restaurés dans l\'ordre', $val('SELECT deleted_at FROM products WHERE id = 3') === null);
+
+// Suppression définitive par l'administrateur, inscrite au journal
+$admin->post('/corbeille/clients/3/supprimer', [], '/corbeille/clients/3/supprimer');
+check('Suppression définitive bloquée pour un client qui a un historique de locations', (int) $val('SELECT COUNT(*) FROM customers WHERE id = 3') === 1);
+$newId = (int) $val("SELECT id FROM customers WHERE license_number = 'MG-AB-10003' AND deleted_at IS NULL");
+$gerant->post("/clients/$newId/supprimer", [], "/clients/$newId/supprimer");
+$admin->post("/corbeille/clients/$newId/supprimer", [], "/corbeille/clients/$newId/supprimer");
+check('Suppression définitive par l\'administrateur', (int) $val("SELECT COUNT(*) FROM customers WHERE id = $newId") === 0);
+check('Suppression définitive écrite dans le journal', $logCount("action = 'suppression_definitive' AND target_type = 'client' AND target_id = $newId") === 1);
+
+$admin->get('/admin/supprimes');
+check('Ancienne adresse /admin/supprimes redirigée vers /corbeille', $admin->status === 301 && str_ends_with($admin->location, '/corbeille'));
+
+finish();

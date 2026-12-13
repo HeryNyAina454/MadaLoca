@@ -44,6 +44,29 @@
 </div>
 <p class="hint">Le prix unitaire est celui du jour où la ligne a été ajoutée : un changement de tarif ne modifie pas cette location.</p>
 
+<h2>Historique des statuts</h2>
+<?php if ($history === []): ?>
+    <p class="hint">Aucun changement de statut enregistré pour cette location.</p>
+<?php else: ?>
+    <ol class="timeline">
+    <?php foreach ($history as $h): ?>
+        <li>
+            <time datetime="<?= e(local_time($h['created_at'], 'Y-m-d\TH:i')) ?>"><?= e(local_time($h['created_at'])) ?></time>
+            <span class="timeline-what">
+                <?php if ($h['old_status'] === null): ?>
+                    Création : <?php $status = $h['new_status']; include __DIR__ . '/_status.php'; ?>
+                <?php else: ?>
+                    <?php $status = $h['old_status']; include __DIR__ . '/_status.php'; ?>
+                    <span aria-hidden="true">→</span><span class="sr-only">devient</span>
+                    <?php $status = $h['new_status']; include __DIR__ . '/_status.php'; ?>
+                <?php endif; ?>
+            </span>
+            <span class="timeline-who">par <?= e($h['user_name']) ?></span>
+        </li>
+    <?php endforeach; ?>
+    </ol>
+<?php endif; ?>
+
 <?php if ($canDelete): ?>
     <p><a class="btn btn-danger" href="/commandes/<?= (int) $order['id'] ?>/supprimer">Supprimer cette location</a></p>
 <?php endif; ?>

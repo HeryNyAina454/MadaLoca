@@ -205,3 +205,11 @@ details summary { cursor: pointer; min-height: var(--target); display: flex; ali
 .btn-link:hover { background: none; border: none; color: #1e40af; }
 .role-form { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
 .nowrap { white-space: nowrap; }
+
+/* Historique des statuts d'une location : liste chronologique */
+.timeline { list-style: none; margin: 0; padding: 0 0 0 var(--s3); border-left: 3px solid var(--line); }
+.timeline li { position: relative; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: center; padding: var(--s2) 0 var(--s2) var(--s3); }
+.timeline li::before { content: ""; position: absolute; left: calc(-1 * var(--s3) - 8px); top: 50%; width: 13px; height: 13px; margin-top: -6px; border-radius: 50%; background: var(--brand); border: 2px solid var(--surface); }
+.timeline time { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 9rem; }
+.timeline-who { color: var(--muted); }
+

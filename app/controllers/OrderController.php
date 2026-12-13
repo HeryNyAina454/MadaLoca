@@ -46,6 +46,7 @@ class OrderController
         page('orders/show', [
             'order'       => $order,
             'lines'       => Order::lines((int) $id),
+            'history'     => Order::statusHistory((int) $id),
             'canEdit'     => Order::canEdit($order, $user),
             'transitions' => Order::allowedTransitions($order, $user),
             'canDelete'   => Auth::hasRole(Order::MANAGER_ROLES) && in_array($order['status'], Order::DELETABLE_STATUSES, true),
@@ -138,7 +139,7 @@ class OrderController
             }
         }
 
-        if (Order::changeStatus((int) $id, $order['status'], $to)) {
+        if (Order::changeStatus((int) $id, $order['status'], $to, (int) $user['id'])) {
             flash('success', 'Succès : la location est maintenant « ' . Order::STATUSES[$to] . ' ».');
         } else {
             flash('error', 'Erreur : la location a été modifiée entre-temps. Vérifiez son statut.');
