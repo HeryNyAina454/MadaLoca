@@ -1,4 +1,4 @@
-<h1>Corbeille</h1>
+<h1><?= e(t('Corbeille')) ?></h1>
 <p>Éléments supprimés : ils n'apparaissent plus dans les listes mais restent en base.
    Un gestionnaire peut les <strong>restaurer</strong>.
    <?= $isAdmin ? 'Vous pouvez aussi les effacer définitivement, si aucune donnée ne dépend d\'eux.' : 'Seul l\'administrateur peut les effacer définitivement.' ?></p>

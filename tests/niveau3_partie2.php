@@ -123,4 +123,80 @@ check('Après le retour de la location n° 4 : siège bébé sorti des alertes, 
 $employe->get('/tableau-de-bord');
 check('Tableau de bord et alertes refusés à un utilisateur (403)', $employe->status === 403);
 
+// =====================================================================
+section('Étape 3 : préférences de l\'utilisateur');
+// =====================================================================
+
+$empMail = 'employe@madaloca.test';
+$before = mails_to($empMail);
+$gerant->post('/commandes/6/statut', ['status' => 'en_cours'], '/commandes/6');
+check('Notification par défaut : e-mail à l\'employé quand le gestionnaire change le statut de SA location', mails_to($empMail) === $before + 1
+    && str_contains((string) last_link($empMail, '/commandes/6'), '/commandes/6'));
+
+// L'employé passe en anglais et coupe les notifications
+$employe->post('/profil/preferences', ['language' => 'en', 'notifications' => ''], '/profil');
+$row = $pdo->query('SELECT language, notifications FROM user_preferences WHERE user_id = 3')->fetch();
+check('Préférences enregistrées côté serveur (table user_preferences)', $row !== false && $row['language'] === 'en' && (int) $row['notifications'] === 0);
+$employe->get('/profil');
+check('Interface en anglais après le choix (html lang="en", libellés traduits)', $employe->sees('<html lang="en">') && $employe->sees('<h1>My profile</h1>') && $employe->sees('>Rentals<'));
+
+wait_tick();
+$before = mails_to($empMail);
+$gerant->post('/commandes/8/statut', ['status' => 'en_cours'], '/commandes/8');
+check('Notifications désactivées : aucun e-mail', mails_to($empMail) === $before);
+
+$employe->post('/profil/preferences', ['language' => 'en', 'notifications' => '1'], '/profil');
+wait_tick();
+$gerant->post('/commandes/6/statut', ['status' => 'rendue'], '/commandes/6');
+$files = glob($root . '/storage/mails/*.txt'); sort($files);
+check('Notifications réactivées : e-mail écrit dans la langue de l\'employé', str_contains(file_get_contents(end($files)), 'MadaLoca: rental no. 6 updated'));
+
+$employe->post('/profil/preferences', ['language' => 'xx', 'notifications' => '1'], '/profil');
+check('Langue inconnue refusée (liste blanche)', $pdo->query('SELECT language FROM user_preferences WHERE user_id = 3')->fetchColumn() === 'en');
+
+// Déconnexion, puis connexion depuis un autre navigateur (nouveaux cookies)
+$employe->post('/deconnexion', [], '/profil');
+$other = (new Browser($base))->login('employe@madaloca.test', 'employe123');
+$other->get('/');
+check('Préférences retrouvées après déconnexion puis connexion depuis un autre navigateur', $other->sees('<html lang="en">') && $other->sees('Hello Tojo Rakoto'));
+
+// Visiteur : le choix de langue est gardé dans sa session
+$visitor = new Browser($base);
+$visitor->post('/langue', ['language' => 'en', 'back' => '/connexion'], '/connexion');
+check('Visiteur : retour à la page d\'origine après le choix de la langue', $visitor->status === 303 && str_ends_with($visitor->location, '/connexion'));
+$visitor->get('/connexion');
+check('Visiteur : page de connexion en anglais', $visitor->sees('<h1>Log in</h1>') && $visitor->sees('Forgot your password?'));
+$visitor->post('/langue', ['language' => 'fr', 'back' => '//site-externe.example'], '/connexion');
+check('Retour après le choix de langue limité au site (pas de redirection externe)', str_ends_with($visitor->location, '/') && !str_contains($visitor->location, 'site-externe'));
+
+// =====================================================================
+section('Étape 4 : perte de connexion (partie serveur : pas de doublon)');
+// =====================================================================
+
+// Situation : la première requête arrive au serveur, mais la réponse se perd (coupure). L'utilisateur réessaie :
+// le navigateur renvoie le même formulaire, avec le même jeton _once.
+$gerant->get('/clients/nouveau');
+preg_match('/name="_once" value="([^"]+)"/', $gerant->body, $m);
+$once = $m[1] ?? '';
+$client = ['first_name' => 'Hoby', 'last_name' => 'Rakotobe', 'phone' => '034 99 999 99', 'email' => '', 'address' => '',
+           'license_number' => 'MG-NET-' . random_int(1000, 9999), '_once' => $once];
+$n0 = (int) $val('SELECT COUNT(*) FROM customers');
+$gerant->post('/clients', $client, '/clients/nouveau');
+$first = $gerant->location;
+$gerant->post('/clients', $client, '/clients/nouveau');
+$second = $gerant->location;
+check('Même formulaire envoyé deux fois : un seul client créé', (int) $val('SELECT COUNT(*) FROM customers') === $n0 + 1);
+check('Le second envoi renvoie vers le client déjà créé', $first !== '' && $first === $second && preg_match('#/clients/\d+$#', $second) === 1);
+$gerant->follow();
+check('Message clair : « aucun doublon n\'a été créé »', $gerant->sees('Aucun doublon'));
+
+// Même chose pour une location (formulaire le plus long)
+$gerant->get('/commandes/nouvelle');
+preg_match('/name="_once" value="([^"]+)"/', $gerant->body, $m);
+$order = ['customer_id' => 2, 'start_date' => '2027-05-01', 'end_date' => '2027-05-02', 'line_product' => [2], 'line_qty' => [1], '_once' => $m[1] ?? ''];
+$o0 = (int) $val('SELECT COUNT(*) FROM orders');
+$gerant->post('/commandes', $order, '/commandes/nouvelle');
+$gerant->post('/commandes', $order, '/commandes/nouvelle');
+check('Location envoyée deux fois : une seule location créée', (int) $val('SELECT COUNT(*) FROM orders') === $o0 + 1);
+
 finish();
