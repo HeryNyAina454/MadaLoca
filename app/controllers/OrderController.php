@@ -75,6 +75,7 @@ class OrderController
         if ($errors === []) {
             $id = Order::create($values, $lines, (int) Auth::user()['id']);
             flash('success', 'Succès : la location n° ' . $id . ' a été enregistrée en brouillon. Validez-la pour réserver les véhicules.');
+            once_done('/commandes/' . $id);
             Flight::redirect('/commandes/' . $id, 303);
             return;
         }

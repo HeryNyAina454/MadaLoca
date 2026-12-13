@@ -169,4 +169,34 @@ check('Visiteur : page de connexion en anglais', $visitor->sees('<h1>Log in</h1>
 $visitor->post('/langue', ['language' => 'fr', 'back' => '//site-externe.example'], '/connexion');
 check('Retour après le choix de langue limité au site (pas de redirection externe)', str_ends_with($visitor->location, '/') && !str_contains($visitor->location, 'site-externe'));
 
+// =====================================================================
+section('Étape 4 : perte de connexion (partie serveur : pas de doublon)');
+// =====================================================================
+
+// Situation : la première requête arrive au serveur, mais la réponse se perd (coupure). L'utilisateur réessaie :
+// le navigateur renvoie le même formulaire, avec le même jeton _once.
+$gerant->get('/clients/nouveau');
+preg_match('/name="_once" value="([^"]+)"/', $gerant->body, $m);
+$once = $m[1] ?? '';
+$client = ['first_name' => 'Hoby', 'last_name' => 'Rakotobe', 'phone' => '034 99 999 99', 'email' => '', 'address' => '',
+           'license_number' => 'MG-NET-' . random_int(1000, 9999), '_once' => $once];
+$n0 = (int) $val('SELECT COUNT(*) FROM customers');
+$gerant->post('/clients', $client, '/clients/nouveau');
+$first = $gerant->location;
+$gerant->post('/clients', $client, '/clients/nouveau');
+$second = $gerant->location;
+check('Même formulaire envoyé deux fois : un seul client créé', (int) $val('SELECT COUNT(*) FROM customers') === $n0 + 1);
+check('Le second envoi renvoie vers le client déjà créé', $first !== '' && $first === $second && preg_match('#/clients/\d+$#', $second) === 1);
+$gerant->follow();
+check('Message clair : « aucun doublon n\'a été créé »', $gerant->sees('Aucun doublon'));
+
+// Même chose pour une location (formulaire le plus long)
+$gerant->get('/commandes/nouvelle');
+preg_match('/name="_once" value="([^"]+)"/', $gerant->body, $m);
+$order = ['customer_id' => 2, 'start_date' => '2027-05-01', 'end_date' => '2027-05-02', 'line_product' => [2], 'line_qty' => [1], '_once' => $m[1] ?? ''];
+$o0 = (int) $val('SELECT COUNT(*) FROM orders');
+$gerant->post('/commandes', $order, '/commandes/nouvelle');
+$gerant->post('/commandes', $order, '/commandes/nouvelle');
+check('Location envoyée deux fois : une seule location créée', (int) $val('SELECT COUNT(*) FROM orders') === $o0 + 1);
+
 finish();

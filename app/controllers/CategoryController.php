@@ -32,6 +32,7 @@ class CategoryController
             }
             if ($errors === []) {
                 flash('success', 'Succès : la catégorie a été créée.');
+                once_done('/categories');
                 Flight::redirect('/categories', 303);
                 return;
             }

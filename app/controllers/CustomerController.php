@@ -62,6 +62,7 @@ class CustomerController
             }
             if ($errors === []) {
                 flash('success', 'Succès : le client a été créé.');
+                once_done('/clients/' . $id);
                 Flight::redirect('/clients/' . $id, 303); // Post/Redirect/Get
                 return;
             }

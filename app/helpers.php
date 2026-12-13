@@ -246,7 +246,25 @@ function once_consume(): bool
         return false;
     }
     unset($_SESSION['once'][$token]);
+    $_SESSION['once_current'] = $token;
     return true;
+}
+
+/**
+ * Niveau 3, partie 2 : après une création réussie, on retient l'adresse de l'élément créé pour ce jeton.
+ * Si le même formulaire revient (nouvel essai après une coupure réseau : la première requête était arrivée
+ * mais la réponse s'est perdue), on renvoie vers l'élément déjà créé au lieu d'en créer un second.
+ */
+function once_done(string $url): void
+{
+    $token = $_SESSION['once_current'] ?? null;
+    if (is_string($token)) {
+        $_SESSION['once_done'][$token] = $url;
+        if (count($_SESSION['once_done']) > 30) {
+            $_SESSION['once_done'] = array_slice($_SESSION['once_done'], -30, null, true);
+        }
+    }
+    unset($_SESSION['once_current']);
 }
 
 /** À appeler au début d'une action de création : redirige vers $redirect si c'est un double envoi. */
@@ -254,6 +272,13 @@ function once_or_redirect(string $redirect): bool
 {
     if (once_consume()) {
         return true;
+    }
+    $token = (string) (Flight::request()->data['_once'] ?? '');
+    $done = $token !== '' ? ($_SESSION['once_done'][$token] ?? null) : null;
+    if (is_string($done)) {
+        flash('success', 'Succès : cet enregistrement avait déjà été reçu. Aucun doublon n\'a été créé.');
+        Flight::redirect($done, 303);
+        return false;
     }
     flash('error', 'Erreur : ce formulaire a déjà été envoyé. Vérifiez la liste avant de recommencer.');
     Flight::redirect($redirect, 303);

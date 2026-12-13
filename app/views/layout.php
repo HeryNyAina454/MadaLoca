@@ -90,5 +90,6 @@ $nav = function (string $href, string $label) use ($path): string {
 </footer>
 <script src="/js/app.js"></script>
 <script src="/js/list.js" defer></script>
+<script src="/js/reseau.js"></script>
 </body>
 </html>

@@ -69,6 +69,7 @@ class ProductController
             }
             if ($errors === []) {
                 flash('success', 'Succès : le produit a été créé.');
+                once_done('/produits/' . $id);
                 Flight::redirect('/produits/' . $id, 303);
                 return;
             }
