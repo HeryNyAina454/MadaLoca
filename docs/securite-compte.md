@@ -53,3 +53,45 @@ Ce document explique les choix techniques. Il sert de base pour remplir la fiche
 - OWASP, *Forgot Password Cheat Sheet* : https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
 - OWASP, *Authentication Cheat Sheet* (message identique pour un compte existant ou non) : https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
 - PHP, `random_bytes` : https://www.php.net/manual/fr/function.random-bytes.php
+
+## 2. Vérification de l'adresse e-mail
+
+### Parcours
+
+- **Inscription** : le compte est créé avec `users.email_verified_at = NULL` et un lien est envoyé.
+- **Lien** `GET /verification-email/confirmer?jeton=…` : affiche un bouton ; c'est le `POST` qui confirme.
+  Certaines messageries ouvrent les liens des e-mails pour les analyser : un simple `GET` ne doit rien modifier.
+- **Renvoi** : `/verification-email` (bouton « Renvoyer le lien »). Au plus un lien toutes les 2 minutes et 5 par heure.
+  Un nouveau lien invalide les précédents.
+- **Changement d'adresse** (profil, mot de passe actuel obligatoire) : un lien est envoyé à la **nouvelle** adresse,
+  l'ancienne est prévenue. `users.email` n'est remplacé qu'au clic sur le lien : l'ancienne adresse reste
+  l'identifiant de connexion jusque-là. Le changement en attente peut être annulé depuis le profil.
+
+### Règle d'accès avant vérification
+
+| Fonction | Adresse non vérifiée |
+|---|---|
+| Connexion, déconnexion | autorisée |
+| Profil (nom, adresse, mot de passe) | autorisé : on doit pouvoir corriger une adresse mal saisie |
+| Renvoi du lien | autorisé |
+| Clients, véhicules, catégories, locations, tableau de bord, administration | **bloqué** (redirection vers `/verification-email`) |
+
+Justification : l'inscription est libre et donne le rôle `utilisateur`, qui consulte des données personnelles de
+clients (téléphone, numéro de permis). Exiger une adresse vérifiée garantit qu'on sait joindre le titulaire du
+compte et que le mot de passe oublié fonctionnera pour lui. Le contrôle est fait côté serveur, dans
+`AuthMiddleware` (paramètre `$verified`), pour toutes les routes de travail.
+
+Les comptes de démonstration ont une adresse déjà vérifiée (`seed.sql`). Une réinitialisation de mot de passe
+réussie vérifie aussi l'adresse (le lien a été reçu à cette adresse).
+
+### Choix
+
+| Question | Choix | Raison |
+|---|---|---|
+| Durée du lien | 24 heures (`EmailVerification::TTL_HOURS`) | On ne lit pas toujours ses e-mails dans l'heure ; le lien confirme une adresse mais ne donne pas accès au compte. |
+| Stockage | Empreinte SHA-256, comme pour les mots de passe oubliés | Même raison : une fuite de la base ne donne aucun lien utilisable. |
+| Adresse prise entre-temps | Refus (409) au moment de la confirmation, contrainte `UNIQUE` en dernier filet | Deux comptes ne peuvent pas partager une adresse. |
+
+### Sources
+
+- OWASP, *Authentication Cheat Sheet* (identifiants et adresses e-mail) : https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html

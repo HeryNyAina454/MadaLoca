@@ -64,6 +64,12 @@ Flight::map('error', function (Throwable $e) {
         return;
     }
 
+    if ($e instanceof EmailNotVerified) {
+        flash('error', 'Erreur : confirmez d\'abord votre adresse e-mail pour accéder à cette page.');
+        Flight::redirect('/verification-email', 303);
+        return;
+    }
+
     if ($e instanceof AccessDenied) {
         http_response_code(403);
         page('error', [

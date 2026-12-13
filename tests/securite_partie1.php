@@ -205,6 +205,67 @@ for ($i = 1; $i <= 4; $i++) {
 check('Plusieurs demandes rapprochées : la 4e est refusée (429)', $codes === [303, 303, 303, 429], implode(',', $codes));
 
 // =====================================================================
+section('Étape 2 : vérification de l\'adresse e-mail');
+// =====================================================================
+
+$pass = 'mot de passe du nouveau compte';
+$newEmail = 'nouveau-' . bin2hex(random_bytes(3)) . '@exemple.mg';
+$n = new Browser($base);
+$n->post('/inscription', ['name' => 'Nouveau Compte', 'email' => $newEmail, 'password' => $pass, 'password_confirm' => $pass], '/inscription');
+$row = $pdo->query('SELECT * FROM users WHERE email = ' . $pdo->quote($newEmail))->fetch();
+check('Inscription : compte créé avec email_verified_at vide', $row !== false && $row['email_verified_at'] === null);
+$link1 = last_link($newEmail, '/verification-email/confirmer');
+check('Lien de vérification envoyé à l\'inscription', $link1 !== null);
+
+$n->login($newEmail, $pass);
+$n->get('/clients');
+check('Adresse non vérifiée : liste des clients bloquée (redirection vers /verification-email)', $n->status === 303 && str_ends_with($n->location, '/verification-email'));
+$n->get('/commandes/nouvelle');
+check('Adresse non vérifiée : création de location bloquée', $n->status === 303 && str_ends_with($n->location, '/verification-email'));
+$n->get('/profil');
+check('Adresse non vérifiée : profil accessible', $n->status === 200);
+
+$n->post('/verification-email/renvoyer', [], '/verification-email')->follow();
+check('Renvoi immédiat refusé (délai de 2 minutes)', $n->sees('Patientez') && mails_to($newEmail) === 1);
+
+// On vieillit le premier lien de 3 minutes pour pouvoir en demander un autre
+$pdo->exec("UPDATE email_verifications SET created_at = datetime(created_at, '-3 minutes') WHERE email = " . $pdo->quote($newEmail));
+wait_tick();
+$n->post('/verification-email/renvoyer', [], '/verification-email')->follow();
+$link2 = last_link($newEmail, '/verification-email/confirmer');
+check('Renvoi du lien possible après le délai', $link2 !== null && $link2 !== $link1 && mails_to($newEmail) === 2);
+$n->get($link1);
+check('L\'ancien lien ne fonctionne plus après un renvoi', $n->status === 410);
+
+$n->get($link2);
+check('Le lien affiche une page de confirmation (pas de changement sur un simple GET)', $n->status === 200
+    && $pdo->query('SELECT email_verified_at FROM users WHERE id = ' . (int) $row['id'])->fetchColumn() === null);
+parse_str((string) parse_url($link2, PHP_URL_QUERY), $q3);
+$n->post('/verification-email/confirmer', ['jeton' => $q3['jeton']]);
+$n->get('/clients');
+check('Après confirmation : accès aux clients', $n->status === 200);
+
+// Changement d'adresse depuis le profil
+$changed = 'change-' . bin2hex(random_bytes(3)) . '@exemple.mg';
+wait_tick();
+$n->post('/profil', ['name' => 'Nouveau Compte', 'email' => $changed, 'current_password' => $pass], '/profil');
+$current = $pdo->query('SELECT email FROM users WHERE id = ' . (int) $row['id'])->fetchColumn();
+check('Changement d\'adresse : l\'ancienne est conservée tant que la nouvelle n\'est pas confirmée', $current === $newEmail);
+$link3 = last_link($changed, '/verification-email/confirmer');
+check('Changement d\'adresse : lien envoyé à la NOUVELLE adresse', $link3 !== null);
+check('Changement d\'adresse : l\'ancienne adresse est prévenue', mails_to($newEmail) === 3);
+$t = new Browser($base);
+$t->login($changed, $pass);
+check('Connexion impossible avec la nouvelle adresse avant confirmation', $t->status === 401);
+
+parse_str((string) parse_url((string) $link3, PHP_URL_QUERY), $q4);
+$t->post('/verification-email/confirmer', ['jeton' => $q4['jeton']], $link3);
+$current = $pdo->query('SELECT email FROM users WHERE id = ' . (int) $row['id'])->fetchColumn();
+check('Après confirmation : la nouvelle adresse remplace l\'ancienne', $current === $changed);
+$t->login($changed, $pass);
+check('Connexion avec la nouvelle adresse', $t->status === 303);
+
+// =====================================================================
 echo "\n";
 $ok = count(array_filter($results));
 printf("%d test(s) réussi(s) sur %d.\n", $ok, count($results));

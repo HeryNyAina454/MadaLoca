@@ -21,7 +21,7 @@ class AuthController
 
         if ($errors === []) {
             try {
-                User::create($values['name'], $values['email'], Auth::hash($password));
+                $id = User::create($values['name'], $values['email'], Auth::hash($password));
             } catch (PDOException $e) {
                 if ($e->getCode() !== '23000') {
                     throw $e;
@@ -29,7 +29,9 @@ class AuthController
                 $errors['email'] = 'Un compte existe déjà avec cette adresse e-mail.';
             }
             if ($errors === []) {
-                flash('success', 'Succès : votre compte a été créé. Vous pouvez vous connecter.');
+                EmailVerification::send(User::find($id), 'inscription', $values['email']);
+                flash('success', 'Succès : votre compte a été créé. Un lien de confirmation a été envoyé à '
+                    . $values['email'] . ' : ouvrez-le pour accéder à toutes les fonctions.');
                 Flight::redirect('/connexion', 303);
                 return;
             }
