@@ -57,6 +57,23 @@ for ($i = 0; $i < $n; $i++) {
     }
     $total->execute([':id' => $orderId]);
 }
+
+// Historique des statuts (niveau 3) pour les locations ajoutées : même reconstitution que seed.sql
+$noHistory = 'id NOT IN (SELECT order_id FROM order_status_history)';
+$pdo->exec("INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
+            SELECT id, NULL, 'brouillon', user_id, created_at FROM orders WHERE $noHistory");
+$pdo->exec("INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
+            SELECT id, 'brouillon', 'reservee', user_id, datetime(created_at, '+1 hour') FROM orders
+            WHERE status IN ('reservee', 'en_cours', 'rendue') AND id IN (SELECT order_id FROM order_status_history GROUP BY order_id HAVING COUNT(*) = 1)");
+$pdo->exec("INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
+            SELECT id, 'reservee', 'en_cours', user_id, start_date || ' 05:00:00' FROM orders
+            WHERE status IN ('en_cours', 'rendue') AND id IN (SELECT order_id FROM order_status_history GROUP BY order_id HAVING COUNT(*) = 2)");
+$pdo->exec("INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
+            SELECT id, 'en_cours', 'rendue', user_id, end_date || ' 14:00:00' FROM orders
+            WHERE status = 'rendue' AND id IN (SELECT order_id FROM order_status_history GROUP BY order_id HAVING COUNT(*) = 3)");
+$pdo->exec("INSERT INTO order_status_history (order_id, old_status, new_status, user_id, created_at)
+            SELECT id, 'brouillon', 'annulee', user_id, datetime(created_at, '+1 day') FROM orders
+            WHERE status = 'annulee' AND id IN (SELECT order_id FROM order_status_history GROUP BY order_id HAVING COUNT(*) = 1)");
 $pdo->commit();
 
 printf("%d locations et %d clients ajoutés en %.1f s.\n", $n, count($customerIds), microtime(true) - $t0);

@@ -5,7 +5,8 @@
 | Action | Qui | Effet en base |
 |---|---|---|
 | Supprimer (suppression logique) | gestionnaire, administrateur | `deleted_at` reçoit la date du jour ; la ligne reste en base |
-| Supprimer définitivement | administrateur seulement, depuis **Éléments supprimés** (`/admin/supprimes`) | `DELETE` : la ligne est effacée |
+| Restaurer | gestionnaire, administrateur, depuis la **Corbeille** (`/corbeille`) | `deleted_at` remis à `NULL` : l'élément revient dans les listes |
+| Supprimer définitivement | administrateur seulement, depuis la **Corbeille** (`/corbeille`) | `DELETE` : la ligne est effacée |
 
 Un élément doit d'abord être supprimé logiquement avant de pouvoir être effacé : deux étapes, deux personnes possibles, moins d'erreurs irréversibles.
 

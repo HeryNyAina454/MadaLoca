@@ -30,8 +30,10 @@ $nav = function (string $href, string $label) use ($path): string {
             <?= $nav('/clients', 'Clients') ?>
             <?= $nav('/produits', 'Produits') ?>
             <?= $nav('/categories', 'Catégories') ?>
+            <?php if (in_array($user['role'], ['gestionnaire', 'administrateur'], true)): ?>
+                <?= $nav('/corbeille', 'Corbeille') ?>
+            <?php endif; ?>
             <?php if ($user['role'] === 'administrateur'): ?>
-                <?= $nav('/admin/supprimes', 'Éléments supprimés') ?>
                 <?= $nav('/admin/utilisateurs', 'Utilisateurs') ?>
                 <?= $nav('/admin/journal', 'Journal') ?>
             <?php endif; ?>

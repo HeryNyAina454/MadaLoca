@@ -10,131 +10,7 @@
 // Le script lit aussi la base et les e-mails simulés (storage/mails) pour récupérer les liens envoyés
 // et pour faire expirer un jeton sans attendre 30 minutes.
 
-$base = rtrim(getenv('APP_URL') ?: 'http://localhost:8000', '/');
-$root = dirname(__DIR__);
-$pdo = new PDO('sqlite:' . $root . '/database/madaloca.sqlite');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-
-/** Un « navigateur » : garde ses cookies (sa session) entre les requêtes. */
-class Browser
-{
-    private string $jar;
-    public int $status = 0;
-    public string $body = '';
-    public string $location = '';
-
-    public function __construct(private string $base)
-    {
-        $this->jar = tempnam(sys_get_temp_dir(), 'cj');
-    }
-
-    public function get(string $path): self
-    {
-        return $this->send('GET', $path);
-    }
-
-    /** POST avec le jeton CSRF lu dans la page $formPage (ou la page courante si null). */
-    public function post(string $path, array $data, ?string $formPage = null): self
-    {
-        if ($formPage !== null) {
-            $this->get($formPage);
-        }
-        preg_match('/name="_csrf" value="([^"]+)"/', $this->body, $m);
-        $data['_csrf'] = $data['_csrf'] ?? ($m[1] ?? '');
-        if (preg_match('/name="_once" value="([^"]+)"/', $this->body, $m) && !isset($data['_once'])) {
-            $data['_once'] = $m[1];
-        }
-        return $this->send('POST', $path, $data);
-    }
-
-    public function login(string $email, string $password): self
-    {
-        return $this->post('/connexion', ['email' => $email, 'password' => $password], '/connexion');
-    }
-
-    private function send(string $method, string $path, array $data = []): self
-    {
-        $ch = curl_init($this->base . $path);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_COOKIEJAR      => $this->jar,
-            CURLOPT_COOKIEFILE     => $this->jar,
-            CURLOPT_HEADER         => true,
-            CURLOPT_FOLLOWLOCATION => false,
-        ]);
-        if ($method === 'POST') {
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data));
-        }
-        $raw = curl_exec($ch);
-        if ($raw === false) {
-            fwrite(STDERR, "Serveur injoignable ({$this->base}). Lancez d'abord : php -S localhost:8000 -t public\n");
-            exit(2);
-        }
-        $this->status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        $headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
-        $headers = substr($raw, 0, $headerSize);
-        $this->body = html_entity_decode(substr($raw, $headerSize), ENT_QUOTES, 'UTF-8');
-        $this->location = preg_match('/^Location:\s*(\S+)/mi', $headers, $m) ? $m[1] : '';
-        return $this;
-    }
-
-    /** Suit une redirection et retourne la page obtenue. */
-    public function follow(): self
-    {
-        return $this->location !== '' ? $this->get(parse_url($this->location, PHP_URL_PATH) . (parse_url($this->location, PHP_URL_QUERY) ? '?' . parse_url($this->location, PHP_URL_QUERY) : '')) : $this;
-    }
-
-    public function sees(string $text): bool
-    {
-        return str_contains($this->body, $text);
-    }
-}
-
-// --- Affichage des résultats ---
-$results = [];
-function check(string $name, bool $ok, string $detail = ''): void
-{
-    global $results;
-    $results[] = $ok;
-    printf("  [%s] %s%s\n", $ok ? 'OK ' : 'ÉCHEC', $name, $detail !== '' ? " ($detail)" : '');
-}
-function section(string $title): void
-{
-    echo "\n== $title ==\n";
-}
-
-/** Dernier lien envoyé par e-mail à $to contenant $path, ou null. */
-function last_link(string $to, string $path): ?string
-{
-    global $root;
-    $files = glob($root . '/storage/mails/*.txt') ?: [];
-    sort($files);
-    foreach (array_reverse($files) as $f) {
-        $c = file_get_contents($f);
-        if (str_contains($c, "À : $to\n") && preg_match('#https?://[^/\s]+(' . preg_quote($path, '#') . '\S*)#', $c, $m)) {
-            return $m[1];
-        }
-    }
-    return null;
-}
-
-function mails_to(string $to): int
-{
-    global $root;
-    $n = 0;
-    foreach (glob($root . '/storage/mails/*.txt') ?: [] as $f) {
-        $n += str_contains(file_get_contents($f), "À : $to\n") ? 1 : 0;
-    }
-    return $n;
-}
-
-// Petite pause : les fichiers d'e-mail sont nommés à la seconde près
-function wait_tick(): void
-{
-    usleep(1100000);
-}
+require __DIR__ . '/outils.php';
 
 // =====================================================================
 section('Étape 1 : mot de passe oublié');
@@ -299,7 +175,7 @@ check('Suppression logique d\'une location enregistrée', $logCount("action = 's
 
 $a = new Browser($base);
 $a->login('admin@madaloca.test', 'admin123');
-$a->post('/admin/supprimes/commandes/9', [], '/admin/supprimes/commandes/9');
+$a->post('/corbeille/commandes/9/supprimer', [], '/corbeille/commandes/9/supprimer');
 check('Suppression définitive enregistrée', $logCount("action = 'suppression_definitive' AND target_type = 'location' AND target_id = 9") === 1);
 
 // Changement de rôle
@@ -346,7 +222,51 @@ foreach ([$newPass, $pass, 'admin123', 'gerant123', 'employe123'] as $pw) {
 check('Aucun mot de passe, jeton ni empreinte dans le journal', $leak === 0);
 
 // =====================================================================
-echo "\n";
-$ok = count(array_filter($results));
-printf("%d test(s) réussi(s) sur %d.\n", $ok, count($results));
-exit($ok === count($results) ? 0 : 1);
+section('Étape 4 : historique des statuts des locations');
+// =====================================================================
+
+$history = fn (int $id) => $pdo->query("SELECT old_status, new_status, user_id FROM order_status_history WHERE order_id = $id ORDER BY id")->fetchAll();
+
+// L'employé crée une location (brouillon) puis la valide
+$e->get('/commandes/nouvelle');
+$e->post('/commandes', [
+    'customer_id' => 2, 'start_date' => '2027-03-01', 'end_date' => '2027-03-03',
+    'line_product' => [1], 'line_qty' => [1],
+]);
+$orderId = (int) basename((string) parse_url($e->location, PHP_URL_PATH));
+$h = $history($orderId);
+check('Création : une ligne « (aucun) → brouillon » enregistrée', $orderId > 0 && count($h) === 1 && $h[0]['old_status'] === null && $h[0]['new_status'] === 'brouillon');
+
+$e->post("/commandes/$orderId/statut", ['status' => 'reservee'], "/commandes/$orderId");
+$h = $history($orderId);
+check('Changement de statut : enregistré automatiquement avec l\'auteur', count($h) === 2
+    && $h[1]['old_status'] === 'brouillon' && $h[1]['new_status'] === 'reservee' && (int) $h[1]['user_id'] === $empId);
+
+// Transition interdite par les règles (réservée → rendue sans passer par « en cours ») : refusée côté serveur
+$e->post("/commandes/$orderId/statut", ['status' => 'rendue'], "/commandes/$orderId");
+check('Transition non prévue (réservée → rendue) : refusée', $pdo->query("SELECT status FROM orders WHERE id = $orderId")->fetchColumn() === 'reservee'
+    && count($history($orderId)) === 2);
+
+// Changement non autorisé pour ce rôle : l'annulation est réservée au gestionnaire
+$e->post("/commandes/$orderId/statut", ['status' => 'annulee'], "/commandes/$orderId");
+check('Changement de statut non autorisé (annulation par un utilisateur) : refus 403', $e->status === 403
+    && $pdo->query("SELECT status FROM orders WHERE id = $orderId")->fetchColumn() === 'reservee');
+
+// Un utilisateur ne peut pas faire avancer la location d'un autre employé (location n° 7, saisie par la gérante)
+$e->post('/commandes/7/statut', ['status' => 'en_cours'], '/commandes/7');
+check('Changement de statut sur la location d\'un autre employé : refus 403', $e->status === 403);
+
+// Le gestionnaire annule : l'historique garde les deux auteurs
+$g->post("/commandes/$orderId/statut", ['status' => 'annulee'], "/commandes/$orderId");
+$h = $history($orderId);
+check('Annulation par le gestionnaire enregistrée', count($h) === 3 && $h[2]['new_status'] === 'annulee' && (int) $h[2]['user_id'] === $userId('gerant@madaloca.test'));
+
+$g->get("/commandes/$orderId");
+$pos = [strpos($g->body, 'Création'), strpos($g->body, 'par Tojo Rakoto'), strpos($g->body, 'par Hanitra Rasoa')];
+check('Affichage chronologique dans le détail de la location', !in_array(false, $pos, true) && $pos[0] < $pos[1] && $pos[1] < $pos[2]);
+
+$g->get('/commandes/1');
+check('Locations de démonstration : historique complet (brouillon → réservée → en cours → rendue)',
+    substr_count($g->body, 'class="timeline-who"') === 4);
+
+finish();
