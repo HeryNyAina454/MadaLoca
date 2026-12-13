@@ -23,6 +23,10 @@
         <label for="etat">État</label>
         <select id="etat" name="etat"><?= select_options(Product::STATUSES, $params['etat'], 'Tous') ?></select>
     </div>
+    <div class="filter check">
+        <input id="alerte" type="checkbox" name="alerte" value="stock_bas" <?= $params['alerte'] === 'stock_bas' ? 'checked' : '' ?>>
+        <label for="alerte">Stock bas seulement</label>
+    </div>
     <input type="hidden" name="tri" value="<?= e($params['tri']) ?>">
     <input type="hidden" name="ordre" value="<?= e($params['ordre']) ?>">
     <div class="filter buttons">
@@ -57,6 +61,7 @@
                 <th>Immatriculation</th>
                 <?= sort_header($base, $params, 'prix', 'Prix / jour', 'num') ?>
                 <?= sort_header($base, $params, 'stock', 'Stock', 'num') ?>
+                <th class="num"><abbr title="Exemplaires disponibles maintenant">Dispo.</abbr></th>
                 <?= sort_header($base, $params, 'etat', 'État') ?>
                 <th><span class="sr-only">Actions</span></th>
             </tr>
@@ -70,6 +75,12 @@
                 <td data-label="Immatriculation"><?= $p['plate'] ? e($p['plate']) : '—' ?></td>
                 <td class="num" data-label="Prix / jour"><?= e(ariary($p['daily_price'])) ?></td>
                 <td class="num" data-label="Stock"><?= (int) $p['stock'] ?></td>
+                <td class="num" data-label="Disponibles">
+                    <?= (int) $p['available_now'] ?>
+                    <?php if ($p['low_stock_threshold'] !== null && (int) $p['available_now'] <= (int) $p['low_stock_threshold']): ?>
+                        <span class="badge badge-warn"><span aria-hidden="true">⚠ </span>stock bas</span>
+                    <?php endif; ?>
+                </td>
                 <td data-label="État"><?= e(Product::STATUSES[$p['status']] ?? $p['status']) ?></td>
                 <td class="row-link"><a href="/produits/<?= (int) $p['id'] ?>">Voir la fiche</a></td>
             </tr>

@@ -32,6 +32,18 @@ class Order
         'annulee'   => [],
     ];
 
+    // Location en retard (calculé par la base, même condition pour l'alerte et pour la liste filtrée) :
+    // - « en cours » dont la date de fin est passée : le véhicule n'est pas rentré ;
+    // - « réservée » dont la date de début est passée : le véhicule n'a pas été remis (client absent ou oubli de saisie).
+    public const LATE_SQL = "((o.status = 'en_cours' AND o.end_date < :today) OR (o.status = 'reservee' AND o.start_date < :today))";
+
+    /** Même règle en PHP, pour signaler une ligne de la liste. */
+    public static function isLate(array $o): bool
+    {
+        $today = date('Y-m-d');
+        return ($o['status'] === 'en_cours' && $o['end_date'] < $today) || ($o['status'] === 'reservee' && $o['start_date'] < $today);
+    }
+
     // Statuts où les lignes et les dates peuvent encore changer
     public const EDITABLE_STATUSES = ['brouillon', 'reservee'];
 
@@ -130,6 +142,10 @@ class Order
         if (!empty($f['user_id'])) {
             $where[] = 'o.user_id = :uid';
             $params[':uid'] = (int) $f['user_id'];
+        }
+        if (($f['retard'] ?? '') === '1') {
+            $where[] = self::LATE_SQL;
+            $params[':today'] = date('Y-m-d');
         }
         return [implode(' AND ', $where), $params];
     }

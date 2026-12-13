@@ -32,3 +32,46 @@ Non. Une suppression définitive ne peut pas être annulée et une location rend
 c'est une décision humaine, prise par l'administrateur. La corbeille affiche la date de suppression pour l'aider à
 faire le tri. Une purge automatique se justifierait pour des données personnelles sans historique (un client sans
 aucune location, après un délai à fixer avec l'agence) : c'est noté comme point ouvert.
+
+## 2. Alertes du tableau de bord
+
+Section « Alertes » en haut du tableau de bord (gestionnaire et administrateur). Chaque alerte a une **icône et un texte**
+(« ⚠ Stock bas : 1 produit », « ⏰ Locations en retard : 3 »), jamais la couleur seule, et un lien vers la liste filtrée.
+
+### Définitions
+
+- **Disponible maintenant** = stock − exemplaires sortis (locations « en cours », même en retard) − exemplaires
+  réservés pour aujourd'hui (locations « réservées » dont la période contient aujourd'hui). Un produit en maintenance
+  a 0 disponible.
+- **Stock bas** : seuil **propre à chaque produit** (`products.low_stock_threshold`, réglable dans le formulaire
+  produit). Alerte quand disponible ≤ seuil. Seuil vide = pas d'alerte : c'est le cas des véhicules (un véhicule = une
+  immatriculation, son stock vaut 1). Un seuil par produit plutôt qu'une valeur fixe : 1 chauffeur libre n'a pas la
+  même gravité que 1 GPS libre.
+- **Location en retard** : « en cours » dont la date de fin est passée (véhicule pas rentré), ou « réservée » dont la
+  date de début est passée (véhicule pas remis : client absent ou oubli de saisie).
+
+### Calcul côté base
+
+Les deux conditions sont écrites une seule fois en SQL (`Product::AVAILABLE_SQL`, `Product::LOW_STOCK_SQL`,
+`Order::LATE_SQL`) et utilisées à la fois par le tableau de bord et par les listes filtrées
+(`/produits?alerte=stock_bas`, `/commandes?retard=1`) : l'alerte et la liste affichent toujours le même nombre.
+
+Requête de l'alerte de stock bas :
+
+```sql
+SELECT p.id, p.name, p.low_stock_threshold,
+       CASE WHEN p.status = 'maintenance' THEN 0 ELSE p.stock - COALESCE((
+           SELECT SUM(l.quantity) FROM order_lines l JOIN orders o ON o.id = l.order_id
+           WHERE l.product_id = p.id AND o.deleted_at IS NULL
+             AND (o.status = 'en_cours'
+                  OR (o.status = 'reservee' AND o.start_date <= :today AND o.end_date >= :today))
+       ), 0) END AS available_now
+FROM products p
+WHERE p.deleted_at IS NULL
+  AND p.low_stock_threshold IS NOT NULL
+  AND available_now <= p.low_stock_threshold
+ORDER BY p.name;
+```
+
+(Dans le code, la condition répète l'expression au lieu de l'alias `available_now`, que SQLite accepte aussi dans
+le `WHERE`.)

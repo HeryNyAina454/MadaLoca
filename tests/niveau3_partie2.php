@@ -90,4 +90,37 @@ check('Suppression définitive écrite dans le journal', $logCount("action = 'su
 $admin->get('/admin/supprimes');
 check('Ancienne adresse /admin/supprimes redirigée vers /corbeille', $admin->status === 301 && str_ends_with($admin->location, '/corbeille'));
 
+// =====================================================================
+section('Étape 2 : alertes du tableau de bord');
+// =====================================================================
+
+$gerant->get('/tableau-de-bord');
+check('Alerte de stock bas affichée (siège bébé : 1 disponible, seuil 1)', $gerant->sees('Stock bas : 1 produit') && $gerant->sees('Siège bébé (1 disponible, seuil 1)'));
+check('Alerte de locations en retard affichée (3 en démonstration)', $gerant->sees('Locations en retard : 3'));
+check('Alertes avec une icône ET un texte (pas la couleur seule)', substr_count($gerant->body, 'class="alert-icon" aria-hidden="true"') === 2
+    && $gerant->sees('<strong>Stock bas'));
+
+$gerant->get('/produits?alerte=stock_bas');
+check('Lien de l\'alerte : liste des produits filtrée, même nombre (1)', $gerant->sees('1 produit —') && $gerant->sees('Siège bébé') && !$gerant->sees('Renault Clio'));
+$gerant->get('/commandes?retard=1');
+check('Lien de l\'alerte : liste des locations en retard, même nombre (3)', $gerant->sees('3 locations —'));
+
+// Le seuil est propre à chaque produit et se règle dans le formulaire
+$gerant->get('/produits/11/modifier');
+$gerant->post('/produits/11/modifier', ['name' => 'GPS', 'kind' => 'option', 'category_id' => 5, 'plate' => '',
+    'daily_price' => 15000, 'stock' => 4, 'status' => 'disponible', 'low_stock_threshold' => 3]);
+$gerant->get('/tableau-de-bord');
+check('Seuil modifié dans le formulaire produit : le GPS passe en stock bas (3 disponibles, seuil 3)', $gerant->sees('Stock bas : 2 produits'));
+$gerant->get('/produits/11/modifier');
+$gerant->post('/produits/11/modifier', ['name' => 'GPS', 'kind' => 'option', 'category_id' => 5, 'plate' => '',
+    'daily_price' => 15000, 'stock' => 4, 'status' => 'disponible', 'low_stock_threshold' => '-2']);
+check('Seuil négatif refusé par la validation serveur', $gerant->status === 422);
+
+// Le retour de la location n° 4 libère les sièges bébé et retire une location en retard
+$gerant->post('/commandes/4/statut', ['status' => 'rendue'], '/commandes/4');
+$gerant->get('/tableau-de-bord');
+check('Après le retour de la location n° 4 : siège bébé sorti des alertes, 2 locations en retard', !$gerant->sees('Siège bébé (') && $gerant->sees('Locations en retard : 2'));
+$employe->get('/tableau-de-bord');
+check('Tableau de bord et alertes refusés à un utilisateur (403)', $employe->status === 403);
+
 finish();

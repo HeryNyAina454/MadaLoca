@@ -33,6 +33,37 @@ $short = fn ($v) => $v >= 1000000 ? rtrim(rtrim(number_format($v / 1000000, 1, '
 </form>
 <p class="hint">Période affichée : du <strong><?= e($from) ?></strong> au <strong><?= e($to) ?></strong> (date de début des locations).</p>
 
+<?php $nStock = count($alerts['stock_bas']['items']); $nLate = count($alerts['retard']['items']); ?>
+<section class="alerts" aria-labelledby="alerts-title">
+    <h2 id="alerts-title">Alertes</h2>
+    <?php if ($nStock === 0 && $nLate === 0): ?>
+        <p class="alert alert-ok"><span class="alert-icon" aria-hidden="true">✓</span> Aucune alerte : stock suffisant et aucune location en retard.</p>
+    <?php else: ?>
+        <ul class="alert-list">
+            <?php if ($nStock > 0): ?>
+                <li class="alert alert-warn">
+                    <span class="alert-icon" aria-hidden="true">⚠</span>
+                    <div>
+                        <strong>Stock bas : <?= $nStock ?> produit<?= $nStock > 1 ? 's' : '' ?></strong>
+                        — <?php foreach ($alerts['stock_bas']['items'] as $i => $p): ?><?= $i ? ', ' : '' ?><?= e($p['name']) ?> (<?= (int) $p['available_now'] ?> disponible<?= $p['available_now'] > 1 ? 's' : '' ?>, seuil <?= (int) $p['low_stock_threshold'] ?>)<?php endforeach; ?>.
+                        <a href="<?= e($alerts['stock_bas']['link']) ?>">Voir les produits en stock bas</a>
+                    </div>
+                </li>
+            <?php endif; ?>
+            <?php if ($nLate > 0): ?>
+                <li class="alert alert-danger">
+                    <span class="alert-icon" aria-hidden="true">⏰</span>
+                    <div>
+                        <strong>Locations en retard : <?= $nLate ?></strong>
+                        — <?php foreach (array_slice($alerts['retard']['items'], 0, 5) as $i => $o): ?><?= $i ? ', ' : '' ?>n° <?= (int) $o['id'] ?> <?= e($o['first_name'] . ' ' . $o['last_name']) ?> (<?= $o['status'] === 'en_cours' ? 'retour prévu le ' . e($o['end_date']) : 'départ prévu le ' . e($o['start_date']) ?>)<?php endforeach; ?><?= $nLate > 5 ? '…' : '' ?>.
+                        <a href="<?= e($alerts['retard']['link']) ?>">Voir les locations en retard</a>
+                    </div>
+                </li>
+            <?php endif; ?>
+        </ul>
+    <?php endif; ?>
+</section>
+
 <div class="kpis">
     <a class="kpi" href="<?= e($links['today']) ?>">
         <span class="kpi-label">Locations du jour</span>
@@ -52,15 +83,7 @@ $short = fn ($v) => $v >= 1000000 ? rtrim(rtrim(number_format($v / 1000000, 1, '
 </div>
 <p class="hint">Chaque carte ouvre la liste des locations avec les mêmes filtres : le nombre et le montant total y sont identiques.</p>
 
-<?php if ($late): ?>
-    <div class="flash flash-error" role="alert">
-        Attention : <?= count($late) ?> véhicule<?= count($late) > 1 ? 's' : '' ?> en retard de retour :
-        <?php foreach ($late as $i => $l): ?>
-            <?= $i ? ', ' : '' ?><a href="/commandes/<?= (int) $l['id'] ?>">n° <?= (int) $l['id'] ?></a>
-            (<?= e($l['first_name'] . ' ' . $l['last_name']) ?>, prévu le <?= e($l['end_date']) ?>)
-        <?php endforeach; ?>
-    </div>
-<?php endif; ?>
+
 
 <h2>Chiffre d'affaires par <?= $byMonth ? 'mois' : 'jour' ?></h2>
 <?php if ($revenue['n'] === 0): ?>

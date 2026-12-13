@@ -13,6 +13,7 @@ class OrderController
         $params['du'] = date_param('du');
         $params['au'] = date_param('au');
         $params['mes'] = filter_param('mes', ['1']);
+        $params['retard'] = filter_param('retard', ['1']);
 
         $filters = $params;
         if ($params['mes'] === '1') {
@@ -32,7 +33,7 @@ class OrderController
             'pages'    => $pages,
             'params'   => $params,
             'filtered' => $params['q'] !== '' || $params['statut'] !== '' || $params['du'] !== ''
-                          || $params['au'] !== '' || $params['mes'] !== '',
+                          || $params['au'] !== '' || $params['mes'] !== '' || $params['retard'] !== '',
         ], 200, 'Locations');
     }
 

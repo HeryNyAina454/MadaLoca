@@ -30,6 +30,10 @@
         <input id="mes" type="checkbox" name="mes" value="1" <?= $params['mes'] === '1' ? 'checked' : '' ?>>
         <label for="mes">Mes locations</label>
     </div>
+    <div class="filter check">
+        <input id="retard" type="checkbox" name="retard" value="1" <?= $params['retard'] === '1' ? 'checked' : '' ?>>
+        <label for="retard">En retard</label>
+    </div>
     <input type="hidden" name="tri" value="<?= e($params['tri']) ?>">
     <input type="hidden" name="ordre" value="<?= e($params['ordre']) ?>">
     <div class="filter buttons">
@@ -73,7 +77,8 @@
                 <td data-label="Client"><?= e($o['last_name'] . ' ' . $o['first_name']) ?></td>
                 <td data-label="Du"><?= e($o['start_date']) ?></td>
                 <td data-label="Au"><?= e($o['end_date']) ?></td>
-                <td data-label="Statut"><?php $status = $o['status']; include __DIR__ . '/_status.php'; ?></td>
+                <td data-label="Statut"><?php $status = $o['status']; include __DIR__ . '/_status.php'; ?>
+                    <?php if (Order::isLate($o)): ?><span class="badge badge-warn"><span aria-hidden="true">⚠ </span>en retard</span><?php endif; ?></td>
                 <td class="num" data-label="Total"><?= e(ariary($o['total'])) ?></td>
                 <td data-label="Saisie par"><?= e($o['user_name']) ?></td>
                 <td class="row-link"><a href="/commandes/<?= (int) $o['id'] ?>">Voir le détail</a></td>

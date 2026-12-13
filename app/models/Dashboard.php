@@ -91,15 +91,33 @@ class Dashboard
     }
 
     /** Locations en cours dont la date de retour est dépassée. */
-    public static function lateReturns(): array
+    /**
+     * Alertes du tableau de bord, calculées par la base (COUNT + quelques exemples).
+     * Chaque alerte a un lien vers la liste filtrée qui applique EXACTEMENT la même condition SQL.
+     */
+    public static function alerts(): array
     {
+        $today = date('Y-m-d');
+
         $stmt = db()->prepare(
-            "SELECT o.id, o.end_date, c.first_name, c.last_name, c.phone
-             FROM orders o JOIN customers c ON c.id = o.customer_id
-             WHERE o.deleted_at IS NULL AND o.status = 'en_cours' AND o.end_date < ?
-             ORDER BY o.end_date"
+            'SELECT p.id, p.name, p.low_stock_threshold, ' . Product::AVAILABLE_SQL . ' AS available_now
+             FROM products p WHERE p.deleted_at IS NULL AND ' . Product::LOW_STOCK_SQL . ' ORDER BY p.name'
         );
-        $stmt->execute([date('Y-m-d')]);
-        return $stmt->fetchAll();
+        $stmt->execute([':today' => $today]);
+        $lowStock = $stmt->fetchAll();
+
+        [$where, $params] = Order::filterWhere(['retard' => '1']);
+        $stmt = db()->prepare(
+            "SELECT o.id, o.status, o.start_date, o.end_date, c.first_name, c.last_name
+             FROM orders o JOIN customers c ON c.id = o.customer_id JOIN users u ON u.id = o.user_id
+             WHERE $where ORDER BY o.end_date"
+        );
+        $stmt->execute($params);
+        $late = $stmt->fetchAll();
+
+        return [
+            'stock_bas' => ['items' => $lowStock, 'link' => list_url('/produits', ['alerte' => 'stock_bas'])],
+            'retard'    => ['items' => $late,     'link' => list_url('/commandes', ['retard' => '1'])],
+        ];
     }
 }
