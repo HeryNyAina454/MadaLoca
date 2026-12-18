@@ -1,0 +1,2 @@
+HTTP 405
+{"erreur":"Méthode non autorisée"}

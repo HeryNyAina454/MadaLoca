@@ -186,6 +186,52 @@ class Order
         return [$stmt->fetchAll(), $total, $page, $pages, (int) $sum];
     }
 
+    /**
+     * Locations (non supprimées), triées par numéro, avec le nom du client.
+     * Données brutes de la base : chaque sortie (pages web, API v1, API v2) les met en forme à sa façon.
+     * Paramètres facultatifs (ajout compatible : sans paramètre, le résultat est le même qu'avant) :
+     * $status filtre sur un statut, $limit et $offset découpent la liste en pages.
+     */
+    public static function all(?string $status = null, ?int $limit = null, int $offset = 0): array
+    {
+        $sql = 'SELECT o.*, c.first_name, c.last_name
+                FROM orders o JOIN customers c ON c.id = o.customer_id
+                WHERE o.deleted_at IS NULL';
+        if ($status !== null) {
+            $sql .= ' AND o.status = :statut';
+        }
+        $sql .= ' ORDER BY o.id';
+        if ($limit !== null) {
+            $sql .= ' LIMIT :limite OFFSET :decalage';
+        }
+
+        $stmt = db()->prepare($sql);
+        if ($status !== null) {
+            $stmt->bindValue(':statut', $status);
+        }
+        if ($limit !== null) {
+            $stmt->bindValue(':limite', $limit, PDO::PARAM_INT);
+            $stmt->bindValue(':decalage', $offset, PDO::PARAM_INT);
+        }
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /** Nombre de locations (non supprimées), éventuellement pour un seul statut. */
+    public static function countAll(?string $status = null): int
+    {
+        $sql = 'SELECT COUNT(*) FROM orders o WHERE o.deleted_at IS NULL';
+        if ($status !== null) {
+            $sql .= ' AND o.status = :statut';
+        }
+        $stmt = db()->prepare($sql);
+        if ($status !== null) {
+            $stmt->bindValue(':statut', $status);
+        }
+        $stmt->execute();
+        return (int) $stmt->fetchColumn();
+    }
+
     /** Une location avec son client et l'employé qui l'a saisie (une seule requête). */
     public static function find(int $id): ?array
     {

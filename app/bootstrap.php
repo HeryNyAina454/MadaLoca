@@ -19,10 +19,10 @@ session_set_cookie_params([
 ]);
 session_start();
 
-// Les classes sont chargées depuis app/controllers et app/models.
+// Les classes sont chargées depuis app/controllers, app/models, app/middleware et app/api (webservices).
 // Le nom du fichier doit être identique au nom de la classe (attention à la casse).
 spl_autoload_register(function (string $class): void {
-    foreach (['controllers', 'models', 'middleware'] as $dir) {
+    foreach (['controllers', 'models', 'middleware', 'api', 'api/v1', 'api/v2'] as $dir) {
         $file = __DIR__ . '/' . $dir . '/' . $class . '.php';
         if (is_file($file)) {
             require $file;
@@ -37,8 +37,17 @@ require __DIR__ . '/helpers.php';
 
 Flight::set('flight.views.path', __DIR__ . '/views');
 
-// Adresse inexistante : page 404 avec le bon code HTTP
+// Adresse inexistante : page 404 avec le bon code HTTP.
+// Sous /api, la réponse est du JSON (un client de l'API ne sait pas lire une page HTML).
 Flight::map('notFound', function () {
+    if (Reponse::estV2()) {
+        Reponse::erreurV2('INTROUVABLE', 'Route introuvable', 404);
+        return;
+    }
+    if (Reponse::estApi()) {
+        Reponse::erreur('Route introuvable', 404);
+        return;
+    }
     page('error', [
         'heading' => 'Erreur 404 : page introuvable',
         'message' => "La page demandée n'existe pas ou a été supprimée.",
@@ -52,6 +61,18 @@ Flight::map('error', function (Throwable $e) {
     // et on fixe le code HTTP directement, sinon le serveur répondrait 200.
     while (ob_get_level() > 0) {
         ob_end_clean();
+    }
+
+    // Webservices : erreur en JSON, sans détail technique (le détail va dans le journal du serveur)
+    if (Reponse::estApi()) {
+        error_log((string) $e);
+        Flight::response()->clearBody();
+        if (Reponse::estV2()) {
+            Reponse::erreurV2('ERREUR_INTERNE', 'Erreur interne du serveur', 500);
+        } else {
+            Reponse::erreur('Erreur interne du serveur', 500);
+        }
+        return;
     }
 
     if ($e instanceof AuthRequired) {

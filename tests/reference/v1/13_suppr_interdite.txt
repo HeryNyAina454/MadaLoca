@@ -1,0 +1,2 @@
+HTTP 409
+{"erreur":"Seule une location en brouillon ou annulée peut être supprimée"}

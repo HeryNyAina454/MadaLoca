@@ -39,3 +39,12 @@ Après une erreur, la page est réaffichée avec le code HTTP 422, les valeurs s
 - Dans le navigateur : le bouton est désactivé et affiche « Enregistrement… » dès l'envoi (`public/js/app.js`).
 - Sur le serveur : chaque formulaire de création contient un jeton à usage unique `_once` (`once_field()` dans `app/helpers.php`). Un second envoi du même jeton n'enregistre rien et affiche « ce formulaire a déjà été envoyé ».
 - Après un enregistrement réussi, le serveur redirige (Post/Redirect/Get) : la touche F5 ne renvoie pas le formulaire.
+
+## Webservices (API)
+
+Les routes `POST` et `PUT` de l'API (`/api/v1/commandes`, `/api/v2/commandes`) appellent la **même** méthode
+`Order::validate()` que le formulaire web : une règle ajoutée ou modifiée dans le modèle s'applique aux deux.
+Le corps JSON reprend les noms des champs du formulaire : `customer_id`, `start_date`, `end_date`,
+`line_product` (tableau d'identifiants de produits) et `line_qty` (tableau des quantités, dans le même ordre).
+
+En cas d'erreur, l'API répond `400`. Format v1 : `{"erreur": "champ : message, champ : message"}`.
