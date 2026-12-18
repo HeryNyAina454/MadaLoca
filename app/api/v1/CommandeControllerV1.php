@@ -6,18 +6,17 @@ class CommandeControllerV1
     /** GET /api/v1/commandes : toutes les locations. */
     public static function lister(): void
     {
-        $liste = Order::all();
-        Flight::json($liste);
+        Reponse::ok(Order::all());
     }
 
-    /** GET /api/v1/commandes/@id : une location. */
+    /** GET /api/v1/commandes/@id : une location (200) ou 404 si elle n'existe pas. */
     public static function lire(string $id): void
     {
         $commande = Order::find((int) $id);
         if ($commande === null) {
-            Flight::notFound(); // TODO partie 3 : répondre en JSON
+            Reponse::erreur('Ressource introuvable', 404);
             return;
         }
-        Flight::json($commande);
+        Reponse::ok($commande);
     }
 }
