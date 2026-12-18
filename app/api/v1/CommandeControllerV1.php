@@ -27,9 +27,10 @@ class CommandeControllerV1
         if ($data === null) {
             return;
         }
+        // Même validation que le formulaire web (Order::validate) : une règle modifiée s'applique partout
         [$valeurs, $lignes, $erreurs] = Order::validate($data);
         if ($erreurs !== []) {
-            Reponse::erreur('Données invalides', 400);
+            Reponse::erreur(self::messageValidation($erreurs), 400);
             return;
         }
         $id = Order::create($valeurs, $lignes, self::employe());
@@ -55,7 +56,7 @@ class CommandeControllerV1
         }
         [$valeurs, $lignes, $erreurs] = Order::validate($data, $commande);
         if ($erreurs !== []) {
-            Reponse::erreur('Données invalides', 400);
+            Reponse::erreur(self::messageValidation($erreurs), 400);
             return;
         }
         Order::update((int) $id, $valeurs, $lignes);
@@ -88,6 +89,19 @@ class CommandeControllerV1
     }
 
     // --- Outils ---
+
+    /**
+     * Format d'erreur imposé de la v1 : un seul message texte, « champ : message » séparés par des virgules.
+     * Exemple : « customer_id : Choisissez un client dans la liste., lines : Ajoutez au moins une ligne ».
+     */
+    private static function messageValidation(array $erreurs): string
+    {
+        $morceaux = [];
+        foreach ($erreurs as $champ => $message) {
+            $morceaux[] = "$champ : $message";
+        }
+        return implode(', ', $morceaux);
+    }
 
     /** Corps JSON de la requête sous forme de tableau, ou null (et réponse 400) s'il est invalide. */
     private static function corpsJson(): ?array
