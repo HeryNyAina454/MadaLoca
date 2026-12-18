@@ -1,0 +1,2 @@
+HTTP 400
+{"erreur":"customer_id : Choisissez un client dans la liste., end_date : La date de fin doit être le même jour ou après la date de début., lines : Ajoutez au moins une ligne (un véhicule ou une option)."}
