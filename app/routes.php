@@ -128,3 +128,6 @@ Flight::group('/profil', function ($router) {
     $router->post('/email/annuler', [ProfileController::class, 'cancelEmailChange']);
     $router->post('/preferences',   [ProfileController::class, 'preferences']);
 }, [$unverified]);
+
+// --- Webservices REST (JSON) : voir app/api/routes.php et docs/API.md ---
+require __DIR__ . '/api/routes.php';

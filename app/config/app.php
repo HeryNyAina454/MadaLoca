@@ -12,3 +12,7 @@ define('APP_URL', rtrim(getenv('APP_URL') ?: 'http://localhost:8000', '/'));
 // qui demande un serveur SMTP configuré dans php.ini).
 define('MAIL_MODE', getenv('MAIL_MODE') ?: 'fichier');
 define('MAIL_FROM', 'MadaLoca <no-reply@madaloca.test>');
+
+// Webservices : compte employé auquel sont rattachées les locations créées par l'API
+// quand l'appel ne vient pas d'une session connectée (1 = « Administrateur MadaLoca » des données de démonstration).
+define('API_USER_ID', (int) (getenv('API_USER_ID') ?: 1));

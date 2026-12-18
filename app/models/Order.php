@@ -186,6 +186,20 @@ class Order
         return [$stmt->fetchAll(), $total, $page, $pages, (int) $sum];
     }
 
+    /**
+     * Toutes les locations (non supprimées), triées par numéro, avec le nom du client.
+     * Données brutes de la base : chaque sortie (pages web, API v1, API v2) les met en forme à sa façon.
+     */
+    public static function all(): array
+    {
+        return db()->query(
+            'SELECT o.*, c.first_name, c.last_name
+             FROM orders o JOIN customers c ON c.id = o.customer_id
+             WHERE o.deleted_at IS NULL
+             ORDER BY o.id'
+        )->fetchAll();
+    }
+
     /** Une location avec son client et l'employé qui l'a saisie (une seule requête). */
     public static function find(int $id): ?array
     {
