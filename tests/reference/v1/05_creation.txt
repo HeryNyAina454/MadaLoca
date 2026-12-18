@@ -1,0 +1,2 @@
+HTTP 201
+{"id":10,"customer_id":2,"user_id":1,"start_date":"2030-01-10","end_date":"2030-01-12","status":"brouillon","total":660000,"created_at":"(horodatage)","updated_at":"(horodatage)","deleted_at":null,"first_name":"Soa","last_name":"Razafy","phone":"033 22 222 22","license_number":"MG-AB-10002","customer_deleted_at":null,"user_name":"Administrateur MadaLoca","days":3}

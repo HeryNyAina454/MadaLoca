@@ -40,6 +40,10 @@ Flight::set('flight.views.path', __DIR__ . '/views');
 // Adresse inexistante : page 404 avec le bon code HTTP.
 // Sous /api, la réponse est du JSON (un client de l'API ne sait pas lire une page HTML).
 Flight::map('notFound', function () {
+    if (Reponse::estV2()) {
+        Reponse::erreurV2('INTROUVABLE', 'Route introuvable', 404);
+        return;
+    }
     if (Reponse::estApi()) {
         Reponse::erreur('Route introuvable', 404);
         return;
@@ -63,7 +67,11 @@ Flight::map('error', function (Throwable $e) {
     if (Reponse::estApi()) {
         error_log((string) $e);
         Flight::response()->clearBody();
-        Reponse::erreur('Erreur interne du serveur', 500);
+        if (Reponse::estV2()) {
+            Reponse::erreurV2('ERREUR_INTERNE', 'Erreur interne du serveur', 500);
+        } else {
+            Reponse::erreur('Erreur interne du serveur', 500);
+        }
         return;
     }
 
