@@ -1,12 +1,13 @@
 <?php
-// API v1 des locations (ressource « commandes »).
-// Aucun SQL ici : tout passe par le modèle Order, partagé avec les pages web.
+// API v1 des locations (ressource « commandes »). Version DÉPRÉCIÉE : son format ne doit plus changer.
+// Aucun SQL ici : tout passe par le modèle Order, partagé avec les pages web et la v2.
+// La mise en forme est faite par CommandePresenterV1.
 class CommandeControllerV1
 {
     /** GET /api/v1/commandes : toutes les locations. */
     public static function lister(): void
     {
-        Reponse::ok(Order::all());
+        Reponse::ok(array_map([CommandePresenterV1::class, 'presenter'], Order::all()));
     }
 
     /** GET /api/v1/commandes/@id : une location (200) ou 404 si elle n'existe pas. */
@@ -17,14 +18,15 @@ class CommandeControllerV1
             Reponse::erreur('Ressource introuvable', 404);
             return;
         }
-        Reponse::ok($commande);
+        Reponse::ok(CommandePresenterV1::presenter($commande));
     }
 
     /** POST /api/v1/commandes : crée une location en brouillon (201 + en-tête Location). */
     public static function creer(): void
     {
-        $data = self::corpsJson();
+        $data = Requete::corpsJson();
         if ($data === null) {
+            Reponse::erreur('Corps JSON invalide', 400);
             return;
         }
         // Même validation que le formulaire web (Order::validate) : une règle modifiée s'applique partout
@@ -33,9 +35,9 @@ class CommandeControllerV1
             Reponse::erreur(self::messageValidation($erreurs), 400);
             return;
         }
-        $id = Order::create($valeurs, $lignes, self::employe());
+        $id = Order::create($valeurs, $lignes, Requete::employe());
         Flight::response()->header('Location', "/api/v1/commandes/$id");
-        Reponse::ok(Order::find($id), 201);
+        Reponse::ok(CommandePresenterV1::presenter(Order::find($id)), 201);
     }
 
     /** PUT /api/v1/commandes/@id : remplace le client, les dates et les lignes (200). */
@@ -46,8 +48,9 @@ class CommandeControllerV1
             Reponse::erreur('Ressource introuvable', 404);
             return;
         }
-        $data = self::corpsJson();
+        $data = Requete::corpsJson();
         if ($data === null) {
+            Reponse::erreur('Corps JSON invalide', 400);
             return;
         }
         if (!in_array($commande['status'], Order::EDITABLE_STATUSES, true)) {
@@ -60,7 +63,7 @@ class CommandeControllerV1
             return;
         }
         Order::update((int) $id, $valeurs, $lignes);
-        Reponse::ok(Order::find((int) $id));
+        Reponse::ok(CommandePresenterV1::presenter(Order::find((int) $id)));
     }
 
     /** DELETE /api/v1/commandes/@id : suppression logique (204, sans corps). */
@@ -77,7 +80,7 @@ class CommandeControllerV1
         }
         Order::softDelete((int) $id);
         AuditLog::record('suppression_logique', 'location', (int) $id,
-            'Location n° ' . (int) $id . ' supprimée par l\'API', self::employe());
+            'Location n° ' . (int) $id . ' supprimée par l\'API', Requete::employe());
         Flight::response()->status(204); // aucun corps avec un 204
     }
 
@@ -87,8 +90,6 @@ class CommandeControllerV1
         Flight::response()->header('Allow', $verbes);
         Reponse::erreur('Méthode non autorisée', 405);
     }
-
-    // --- Outils ---
 
     /**
      * Format d'erreur imposé de la v1 : un seul message texte, « champ : message » séparés par des virgules.
@@ -101,22 +102,5 @@ class CommandeControllerV1
             $morceaux[] = "$champ : $message";
         }
         return implode(', ', $morceaux);
-    }
-
-    /** Corps JSON de la requête sous forme de tableau, ou null (et réponse 400) s'il est invalide. */
-    private static function corpsJson(): ?array
-    {
-        $data = json_decode(Flight::request()->getBody(), true);
-        if (!is_array($data)) {
-            Reponse::erreur('Corps JSON invalide', 400);
-            return null;
-        }
-        return $data;
-    }
-
-    /** Employé qui enregistre : l'utilisateur connecté s'il y en a un, sinon le compte de l'API. */
-    private static function employe(): int
-    {
-        return (int) (Auth::user()['id'] ?? API_USER_ID);
     }
 }

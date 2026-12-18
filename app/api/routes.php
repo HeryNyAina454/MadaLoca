@@ -14,3 +14,14 @@ Flight::group('/api/v1', function () {
     Flight::route('DELETE /commandes/@id:[0-9]+', [CommandeControllerV1::class, 'supprimer']);
     Flight::route('/commandes/@id:[0-9]+',        fn () => CommandeControllerV1::nonAutorise('GET, PUT, DELETE'));
 });
+
+// --- Version 2 ---
+Flight::group('/api/v2', function () {
+    Flight::route('GET /commandes',               [CommandeControllerV2::class, 'lister']);
+    Flight::route('POST /commandes',              [CommandeControllerV2::class, 'creer']);
+    Flight::route('/commandes',                   fn () => CommandeControllerV2::nonAutorise('GET, POST'));
+    Flight::route('GET /commandes/@id:[0-9]+',    [CommandeControllerV2::class, 'lire']);
+    Flight::route('PUT /commandes/@id:[0-9]+',    [CommandeControllerV2::class, 'modifier']);
+    Flight::route('DELETE /commandes/@id:[0-9]+', [CommandeControllerV2::class, 'supprimer']);
+    Flight::route('/commandes/@id:[0-9]+',        fn () => CommandeControllerV2::nonAutorise('GET, PUT, DELETE'));
+});
