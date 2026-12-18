@@ -1,0 +1,2 @@
+HTTP 400
+{"erreur":"Corps JSON invalide"}
