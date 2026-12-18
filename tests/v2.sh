@@ -61,7 +61,7 @@ LOC=$(curl -s -i -X POST "$BASE/commandes" -H 'Content-Type: application/json' -
 if echo "$LOC" | grep -q '/api/v2/commandes/'; then echo "OK     en-tête $LOC"; else echo "ÉCHEC  en-tête Location absent"; ECHECS=$((ECHECS + 1)); fi
 
 # La v2 ne doit PAS porter les en-têtes de dépréciation
-if curl -s -I "$BASE/commandes" | grep -qi '^Deprecation:'; then
+if curl -s -D - -o /dev/null "$BASE/commandes" | grep -qi '^Deprecation:'; then
     echo "ÉCHEC  la v2 porte un en-tête Deprecation"; ECHECS=$((ECHECS + 1))
 else
     echo "OK     pas d'en-tête Deprecation sur la v2"
