@@ -19,10 +19,10 @@ session_set_cookie_params([
 ]);
 session_start();
 
-// Les classes sont chargées depuis app/controllers et app/models.
+// Les classes sont chargées depuis app/controllers, app/models, app/middleware et app/api (webservices).
 // Le nom du fichier doit être identique au nom de la classe (attention à la casse).
 spl_autoload_register(function (string $class): void {
-    foreach (['controllers', 'models', 'middleware'] as $dir) {
+    foreach (['controllers', 'models', 'middleware', 'api', 'api/v1', 'api/v2'] as $dir) {
         $file = __DIR__ . '/' . $dir . '/' . $class . '.php';
         if (is_file($file)) {
             require $file;
