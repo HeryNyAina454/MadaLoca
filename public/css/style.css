@@ -167,7 +167,8 @@ details summary { cursor: pointer; min-height: var(--target); display: flex; ali
   main { padding: var(--s3); }
   h1 { font-size: 1.5rem; }
   .topbar { padding: var(--s2) var(--s3); }
-  .topbar nav { flex-wrap: nowrap; overflow-x: auto; width: 100%; order: 3; }
+  /* Menu sur plusieurs lignes : tous les liens restent visibles (un défilement horizontal cachait les derniers) */
+  .topbar nav { flex-wrap: wrap; width: 100%; order: 3; }
   .topbar nav a { white-space: nowrap; padding: 0 var(--s2); }
   .logout { margin-left: auto; }
   .logout a { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
